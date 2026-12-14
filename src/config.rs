@@ -31,6 +31,12 @@ pub struct EncoderConfig {
     pub cls_token_id: Option<u32>,
     #[serde(default)]
     pub sep_token_id: Option<u32>,
+    /// Per-layer attention kind from the HF checkpoint, e.g. `["full_attention",
+    /// "sliding_attention", ...]`. A pruned model can keep an uneven set of layers, so the
+    /// `global_attn_every_n_layers` modulo rule cannot reconstruct it; when this array is present
+    /// it is authoritative, which keeps PyTorch and Rust in agreement.
+    #[serde(default)]
+    pub layer_types: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -88,6 +94,11 @@ impl EncoderConfig {
     }
 
     pub fn is_global_layer(&self, index: usize) -> bool {
+        // The checkpoint's explicit per-layer list wins when present: a pruned model keeps an
+        // uneven layer set, and the modulo fallback would misclassify it and break parity.
+        if let Some(kind) = self.layer_types.get(index) {
+            return kind == "full_attention";
+        }
         self.global_attn_every_n_layers == 0
             || index.is_multiple_of(self.global_attn_every_n_layers)
     }
@@ -136,5 +147,43 @@ impl ModelConfig {
 
     pub fn prefix(&self) -> &str {
         self.meta.weight_prefix.as_deref().unwrap_or("encoder")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EncoderConfig;
+
+    fn parse(layer_types: &str) -> EncoderConfig {
+        let json = format!(
+            r#"{{"vocab_size": 1, "hidden_size": 4, "num_hidden_layers": 4,
+                "num_attention_heads": 1, "intermediate_size": 8,
+                "global_attn_every_n_layers": 3, "layer_types": {layer_types}}}"#
+        );
+        serde_json::from_str(&json).unwrap()
+    }
+
+    #[test]
+    fn explicit_layer_types_override_the_modulo_rule() {
+        // A pruned model keeps an uneven layer set; the modulo rule would call index 2 global.
+        let cfg = parse(
+            r#"["full_attention", "sliding_attention", "sliding_attention", "full_attention"]"#,
+        );
+        assert!(cfg.is_global_layer(0));
+        assert!(!cfg.is_global_layer(1));
+        assert!(!cfg.is_global_layer(2));
+        assert!(cfg.is_global_layer(3));
+    }
+
+    #[test]
+    fn absent_layer_types_fall_back_to_the_modulo_rule() {
+        let json = r#"{"vocab_size": 1, "hidden_size": 4, "num_hidden_layers": 4,
+                       "num_attention_heads": 1, "intermediate_size": 8,
+                       "global_attn_every_n_layers": 3}"#;
+        let cfg: EncoderConfig = serde_json::from_str(json).unwrap();
+        assert!(cfg.is_global_layer(0));
+        assert!(!cfg.is_global_layer(1));
+        assert!(!cfg.is_global_layer(2));
+        assert!(cfg.is_global_layer(3));
     }
 }
