@@ -13,7 +13,7 @@ All notable changes to `engram-judge` are documented here. Format follows
 ### Added
 - `serve --max-loaded <N>` (default `2`, `0` rejected with exit `1`) replaces the hard-coded encoder cache bound, and `serve --warmup` preloads the served language and runs one forward pass before reading stdin.
 - `tests/e2e_synthetic.rs`: deterministic F16 and per-row INT8 SafeTensors end-to-end suite covering `similarity`, `embed`, and `serve` routing without a Hub download.
-- `scripts/quantize.py --verify`: INT8 round-trip `max |delta|` and per-row cosine report, exiting non-zero below a `0.99` cosine floor and before writing variants.
+- `scripts/quantize.py --verify`: INT8 round-trip `max |delta|` and per-row cosine report, exiting non-zero below a `0.99` cosine or `0.05` per-row relative-error floor and before writing variants.
 
 ### Changed
 - `serve` answers invalid UTF-8 request lines with `decision: "error"` and keeps the pipe alive instead of substituting `U+FFFD`.

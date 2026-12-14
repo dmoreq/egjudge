@@ -32,10 +32,11 @@ except ImportError as exc:  # the tool runs from a prepared venv, never from the
 # rule itself is not required by the loader: it keeps the published `engram/` variants byte-stable,
 # so do not relax it without re-quantising and re-publishing both checkpoints.
 GROUP = 64
-# `--verify` fails below this per-row cosine floor and above this relative max-delta. The cosine
-# catches a broken byte encoding or a per-row scale mismatch; the relative delta catches a uniform
-# scale error (e.g. `amax / 128`), which leaves every cosine at 1.0. A correct per-row INT8 round
-# trip sits near `amax / 254` per element (about 0.4% of the row magnitude).
+# `--verify` fails below this per-row cosine floor and above this per-row relative max-delta. The
+# cosine catches a broken byte encoding; the per-row relative delta catches a scale error, which
+# leaves direction (and therefore cosine) intact: a uniform `amax / 128` mistake or one mis-scaled
+# row both show up here even when that row is small relative to the tensor maximum. A correct
+# per-row INT8 round trip sits near `amax / 254` per element (about 0.4% of the row magnitude).
 VERIFY_COSINE_FLOOR = 0.99
 VERIFY_MAX_REL_DELTA = 0.05
 
@@ -93,13 +94,20 @@ def verify_int8(state: dict[str, torch.Tensor], dtype: torch.dtype = torch.float
         emitted = convert(source, "int8", name)
         restored = dequantise_int8(emitted[f"{name}.q8"], emitted[f"{name}.scale"], dtype)
         original = source.reshape(source.shape[0], -1).float()
-        magnitude = original.abs().amax().item() or 1e-8
-        delta = (restored - original).abs().max().item()
-        relative = delta / magnitude
+        error = (restored - original).abs()
+        delta = error.max().item()
         cosine = torch.nn.functional.cosine_similarity(restored, original, dim=1)
-        # An all-zero row has no direction; excluding it keeps a legitimate zero row from failing.
-        informative = original.abs().sum(dim=1) > 0
-        row_min = cosine[informative].min().item() if bool(informative.any()) else 1.0
+        # An all-zero row has no direction and no relative scale; excluding it keeps a legitimate
+        # zero row from failing, and per-row ratios keep a small mis-scaled row visible.
+        row_magnitude = original.abs().amax(dim=1)
+        informative = row_magnitude > 0
+        if bool(informative.any()):
+            row_relative = (error.amax(dim=1)[informative] / row_magnitude[informative]).max()
+            relative = row_relative.item()
+            row_min = cosine[informative].min().item()
+        else:
+            relative = 0.0
+            row_min = 1.0
         checked += 1
         worst_delta = max(worst_delta, delta)
         worst_relative = max(worst_relative, relative)
@@ -167,7 +175,10 @@ def main() -> int:
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="report the INT8 round-trip max|delta| and per-row cosine, then exit without writing",
+        help=(
+            "report the INT8 round-trip max|delta|, per-row relative error, and per-row cosine, "
+            "then exit without writing"
+        ),
     )
     args = parser.parse_args()
 
