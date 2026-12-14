@@ -27,14 +27,17 @@ try:
 except ImportError as exc:  # the tool runs from a prepared venv, never from the runtime crate
     sys.exit(f"quantize.py needs torch and safetensors installed: {exc}")
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Only 2-D weights whose row width is a multiple of this value are quantised. Narrower or odd
-# shapes (norms, biases, padded embeddings) stay F16, which keeps the variant lossless there and
-# matches the checkpoints already published under `engram/`.
+# Only 2-D weights whose row width is a multiple of this value are quantised; 1-D tensors (norms,
+# biases) stay F16 because the runtime dequantiser reshapes the scale to `(rows, 1)`. The width
+# rule itself is not required by the loader: it keeps the published `engram/` variants byte-stable,
+# so do not relax it without re-quantising and re-publishing both checkpoints.
 GROUP = 64
-# `--verify` fails below this per-row cosine floor: a well-quantised row reproduces its F32
-# direction closely, and anything lower means the scale or the byte encoding is wrong.
+# `--verify` fails below this per-row cosine floor and above this relative max-delta. The cosine
+# catches a broken byte encoding or a per-row scale mismatch; the relative delta catches a uniform
+# scale error (e.g. `amax / 128`), which leaves every cosine at 1.0. A correct per-row INT8 round
+# trip sits near `amax / 254` per element (about 0.4% of the row magnitude).
 VERIFY_COSINE_FLOOR = 0.99
+VERIFY_MAX_REL_DELTA = 0.05
 
 
 def quantise_int8(tensor: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -45,12 +48,12 @@ def quantise_int8(tensor: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     return quantised, scale
 
 
-def is_quantisable(name: str, tensor: torch.Tensor) -> bool:
+def is_quantisable(tensor: torch.Tensor) -> bool:
     return tensor.dim() == 2 and tensor.shape[1] % GROUP == 0
 
 
 def convert(source: torch.Tensor, fmt: str, name: str) -> dict[str, torch.Tensor]:
-    if not is_quantisable(name, source) or fmt == "fp16":
+    if not is_quantisable(source) or fmt == "fp16":
         return {name: source.to(torch.float16)}
     if fmt == "int8":
         q, s = quantise_int8(source)
@@ -59,38 +62,68 @@ def convert(source: torch.Tensor, fmt: str, name: str) -> dict[str, torch.Tensor
     raise ValueError(f"unsupported format {fmt!r}; expected fp16 or int8")
 
 
-def dequantise_int8(q: torch.Tensor, scale: torch.Tensor) -> torch.Tensor:
-    signed = q.view(torch.int8).to(torch.float32)
-    return signed * scale.unsqueeze(1)
+def dequantise_int8(q8: torch.Tensor, scale: torch.Tensor, dtype: torch.dtype) -> torch.Tensor:
+    """Rebuild a row-block from the stored U8 bytes exactly as the Rust loader does.
+
+    `q8` is the tensor that lands in safetensors, so reinterpreting its bits (rather than casting)
+    is what catches a writer that saturates signed values on the way to U8.
+    """
+    signed = q8.view(torch.int8).to(dtype)
+    return (signed * scale.to(dtype).unsqueeze(1)).to(torch.float32)
 
 
-def verify_int8(state: dict[str, torch.Tensor]) -> int:
-    """Round-trip every quantisable tensor and report the INT8 error against the source."""
+def verify_int8(state: dict[str, torch.Tensor], dtype: torch.dtype = torch.float16) -> int:
+    """Round-trip the emitted INT8 bytes and report the error against the source weights."""
+    if any(name.endswith(".q8") for name in state):
+        print(
+            "verify: source checkpoint is already INT8; pass an F16/F32 checkpoint",
+            file=sys.stderr,
+        )
+        return 1
     worst_delta = 0.0
+    worst_relative = 0.0
     worst_cosine = 1.0
     checked = 0
     for name, source in state.items():
-        if not is_quantisable(name, source):
+        if not is_quantisable(source) or any(name.endswith(sfx) for sfx in (".q8", ".scale")):
             continue
-        q, s = quantise_int8(source)
-        restored = dequantise_int8(q, s)
+        if not torch.isfinite(source).all():
+            print(f"verify: {name} has non-finite values", file=sys.stderr)
+            return 1
+        emitted = convert(source, "int8", name)
+        restored = dequantise_int8(emitted[f"{name}.q8"], emitted[f"{name}.scale"], dtype)
         original = source.reshape(source.shape[0], -1).float()
+        magnitude = original.abs().amax().item() or 1e-8
         delta = (restored - original).abs().max().item()
+        relative = delta / magnitude
         cosine = torch.nn.functional.cosine_similarity(restored, original, dim=1)
-        row_min = cosine.min().item()
+        # An all-zero row has no direction; excluding it keeps a legitimate zero row from failing.
+        informative = original.abs().sum(dim=1) > 0
+        row_min = cosine[informative].min().item() if bool(informative.any()) else 1.0
         checked += 1
         worst_delta = max(worst_delta, delta)
+        worst_relative = max(worst_relative, relative)
         worst_cosine = min(worst_cosine, row_min)
-        print(f"verify {name:44} max|delta| {delta:.5f}  min row cosine {row_min:.6f}")
+        print(
+            f"verify {name:44} max|delta| {delta:.5f}  rel {relative:.4f}  "
+            f"min row cosine {row_min:.6f}"
+        )
     if checked == 0:
         print("verify: no quantisable 2-D tensor found", file=sys.stderr)
         return 1
     print(
         f"verify: {checked} tensors, max|delta| {worst_delta:.5f}, "
-        f"min row cosine {worst_cosine:.6f}, floor {VERIFY_COSINE_FLOOR}"
+        f"worst relative {worst_relative:.4f}, min row cosine {worst_cosine:.6f} "
+        f"(floors {VERIFY_COSINE_FLOOR} / {VERIFY_MAX_REL_DELTA})"
     )
+    failed = False
     if worst_cosine < VERIFY_COSINE_FLOOR:
         print("verify: FAILED per-row cosine floor", file=sys.stderr)
+        failed = True
+    if worst_relative > VERIFY_MAX_REL_DELTA:
+        print("verify: FAILED relative max-delta floor", file=sys.stderr)
+        failed = True
+    if failed:
         return 1
     print("verify: PASS")
     return 0
