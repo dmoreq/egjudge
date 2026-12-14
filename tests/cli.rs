@@ -414,3 +414,42 @@ fn device_info_surfaces_recipe_threshold() {
         assert!((got - 0.61).abs() < 1e-6, "{key}: {text}");
     }
 }
+
+#[test]
+fn device_info_reports_language_threshold_and_keeps_its_keys() {
+    // A registry `threshold` outranks `--recipe`, so both keys must show the winning value while
+    // the pre-existing keys stay in place.
+    let dir = std::env::temp_dir().join(format!("eg-judge-reg-recipe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("python-6l")).unwrap();
+    std::fs::write(
+        dir.join("index.json"),
+        r#"{"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","threshold":0.52}}}"#,
+    )
+    .unwrap();
+    let recipe = dir.join("recipe.json");
+    std::fs::write(&recipe, r#"{"threshold":0.91}"#).unwrap();
+    let output = Command::new(binary())
+        .args(["device-info", "--recipe"])
+        .arg(&recipe)
+        .arg("--model")
+        .arg(&dir)
+        .output()
+        .expect("run");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    let val: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(val["language"], "python", "{text}");
+    for key in ["device", "model", "checkpoint", "max_len"] {
+        assert!(val.get(key).is_some(), "{key} missing: {text}");
+    }
+    for key in ["recipe_threshold", "effective_threshold"] {
+        let got = val[key].as_f64().unwrap_or_else(|| panic!("{key}: {text}"));
+        assert!((got - 0.52).abs() < 1e-9, "{key}: {text}");
+    }
+}

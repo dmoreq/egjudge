@@ -154,9 +154,7 @@ impl Registry {
                 language: name.as_str(),
                 dir: spec.dir.as_str(),
                 checkpoint: spec.checkpoint.as_deref(),
-                threshold: spec
-                    .threshold
-                    .map(|t| (f64::from(t) * 10_000.0).round() / 10_000.0),
+                threshold: spec.threshold.map(round_threshold),
                 max_len: spec
                     .max_len
                     .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN),
@@ -170,6 +168,12 @@ impl Registry {
             languages,
         }
     }
+}
+
+/// Round an `f32` threshold to the 4 decimals the JSON surface publishes, so `0.61f32` prints as
+/// `0.61` instead of `0.6100000143051147`.
+pub(crate) fn round_threshold(value: f32) -> f64 {
+    (f64::from(value) * 10_000.0).round() / 10_000.0
 }
 
 fn validate_index(path: &Path, canon_root: &Path, index: &mut Index) -> Result<()> {

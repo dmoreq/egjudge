@@ -17,7 +17,7 @@ use crate::bi_encoder::BiEncoder;
 use crate::cli::{Cli, Command};
 use crate::device::DevicePreference;
 use crate::error::{Error, Result};
-use crate::languages::{Language, Registry};
+use crate::languages::{round_threshold, Language, Registry};
 use crate::recipe::Recipe;
 
 pub const DEFAULT_THRESHOLD: f32 = 0.5;
@@ -209,8 +209,8 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
             "language": cfg.language.name,
             "model": cfg.language.dir.display().to_string(),
             "checkpoint": cfg.language.checkpoint,
-            "recipe_threshold": cfg.threshold.or(cfg.recipe_threshold),
-            "effective_threshold": effective,
+            "recipe_threshold": cfg.threshold.or(cfg.recipe_threshold).map(round_threshold),
+            "effective_threshold": round_threshold(effective),
             "max_len": cfg.max_len,
         })
     );
