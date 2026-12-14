@@ -428,3 +428,43 @@ fn device_info_reports_language_threshold_and_keeps_its_keys() {
         assert!((got - 0.52).abs() < 1e-9, "{key}: {text}");
     }
 }
+
+#[test]
+fn registry_index_must_be_a_regular_file() {
+    let base = std::env::temp_dir().join(format!("eg-judge-idx-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // A directory named index.json is not a registry.
+    std::fs::create_dir_all(base.join("index.json")).unwrap();
+    let output = Command::new(binary())
+        .args(["languages", "--model"])
+        .arg(&base)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(1));
+    std::fs::remove_dir_all(base.join("index.json")).unwrap();
+
+    #[cfg(unix)]
+    {
+        // A broken symlink must fail loudly instead of degrading to a bare checkpoint.
+        std::os::unix::fs::symlink(base.join("missing.json"), base.join("index.json")).unwrap();
+        let output = Command::new(binary())
+            .args(["languages", "--model"])
+            .arg(&base)
+            .output()
+            .expect("run");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("index.json"),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let _ = std::fs::remove_dir_all(&base);
+}

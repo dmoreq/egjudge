@@ -69,8 +69,7 @@ pub fn run(cli: Cli) -> Result<()> {
         None => Recipe::default(),
     };
     if let Command::Languages = cli.command {
-        println!("{}", serde_json::to_string(&registry.describe())?);
-        return Ok(());
+        return emit(&serde_json::to_string(&registry.describe())?);
     }
     let language = registry.resolve(cli.language.as_deref())?;
     let cli_max_len = command_max_len(&cli.command);
@@ -196,13 +195,25 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     print_verdict(cfg, &verdict)
 }
 
+/// Write one NDJSON line and flush it.
+///
+/// A consumer that closes the pipe must surface as `Error::Io` (exit 6), not as a `println!`
+/// panic with exit 101, which is outside the documented contract.
+fn emit(line: &str) -> Result<()> {
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    writeln!(out, "{line}")?;
+    out.flush()?;
+    Ok(())
+}
+
 fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<()> {
     let tagged = TaggedVerdict {
         language: &cfg.language.name,
         body: verdict,
     };
-    println!("{}", serde_json::to_string(&tagged)?);
-    Ok(())
+    emit(&serde_json::to_string(&tagged)?)
 }
 
 fn device_info(cfg: &LoadConfig) -> Result<()> {
@@ -212,9 +223,8 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
     // when no `--threshold` override is given, so a registry threshold that outranks `--recipe`
     // shows up there instead of being hidden.
     let effective = resolve_threshold(None, cfg.threshold, cfg.recipe_threshold);
-    println!(
-        "{}",
-        json!({
+    emit(
+        &json!({
             "device": choice.name,
             "language": cfg.language.name,
             "model": cfg.language.dir.display().to_string(),
@@ -223,8 +233,8 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
             "effective_threshold": round_threshold(effective),
             "max_len": cfg.max_len,
         })
-    );
-    Ok(())
+        .to_string(),
+    )
 }
 
 fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
@@ -235,7 +245,9 @@ fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
         return Ok(dir);
     }
     let default_root = home()?.join(".engram").join("judge").join("models");
-    if default_root.join("index.json").exists() {
+    // `symlink_metadata` (not `exists`) so a corrupt registry entry keeps `default_root` selected
+    // and fails its own load, instead of silently falling back to the legacy single checkpoint.
+    if std::fs::symlink_metadata(default_root.join("index.json")).is_ok() {
         return Ok(default_root);
     }
     // Legacy single-checkpoint override, only until a registry is installed.
