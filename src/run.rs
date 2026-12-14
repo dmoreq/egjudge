@@ -1,64 +1,116 @@
 //! Subcommand execution: resolve inputs, load once, print one JSON line.
 //!
+//! The model directory is a language registry root: `index.json` maps a language to its
+//! checkpoint. `--language` picks one, otherwise the registry default is served. A root without
+//! `index.json` is a single checkpoint and answers as `python`.
+//!
 //! `--stdin` switches to an NDJSON batch: one pair or text per line, one
 //! verdict line per item, a single model load for the whole batch.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::batch::{self, validate_pair, validate_text, PairPayload};
 use crate::bi_encoder::BiEncoder;
 use crate::cli::{Cli, Command};
 use crate::device::DevicePreference;
 use crate::error::{Error, Result};
+use crate::languages::{Language, Registry};
 use crate::recipe::Recipe;
 
 struct LoadConfig {
-    model_dir: PathBuf,
+    language: Language,
     preference: DevicePreference,
     dtype: candle_core::DType,
-    recipe: Recipe,
+    threshold: Option<f32>,
+    max_len: usize,
 }
 
 impl LoadConfig {
-    fn load_encoder(&self, threshold: Option<f32>, max_len: usize) -> Result<BiEncoder> {
-        let effective = threshold.or(self.recipe.threshold).unwrap_or(0.5);
+    fn load_encoder(&self, override_threshold: Option<f32>) -> Result<BiEncoder> {
+        let effective = override_threshold.or(self.threshold).unwrap_or(0.5);
         BiEncoder::load(
-            &self.model_dir,
+            &self.language.dir,
             self.preference,
             self.dtype,
             effective,
-            max_len,
+            self.max_len,
         )
+    }
+
+    fn tag(&self, mut verdict: Value) -> Value {
+        verdict["language"] = json!(self.language.name);
+        verdict
     }
 }
 
 pub fn run(cli: Cli) -> Result<()> {
-    let model_dir = resolve_model_dir(cli.model)?;
+    let root = resolve_model_dir(cli.model.clone())?;
+    let registry = Registry::load(&root)?;
     let recipe = match cli.recipe.as_deref() {
         Some(path) => Recipe::load(path)?,
         None => Recipe::default(),
     };
+    if let Command::Languages = cli.command {
+        println!("{}", serde_json::to_string(&registry.describe())?);
+        return Ok(());
+    }
+    let language = registry.resolve(cli.language.as_deref())?;
+    let cli_max_len = command_max_len(&cli.command);
+    let max_len = cli_max_len
+        .or(language.max_len)
+        .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN);
     let cfg = LoadConfig {
-        model_dir,
+        threshold: language.threshold.or(recipe.threshold),
+        language,
         preference: cli.device,
         dtype: cli.dtype.to_candle(),
-        recipe,
+        max_len,
     };
-    dispatch(&cfg, &cli.command)
+    dispatch(&cfg, &registry, &cli, cli_max_len)
 }
 
-fn dispatch(cfg: &LoadConfig, command: &Command) -> Result<()> {
+fn command_max_len(command: &Command) -> Option<usize> {
     match command {
-        Command::DeviceInfo => device_info(&cfg.model_dir, cfg.preference, &cfg.recipe),
-        Command::Similarity { .. } => similarity_command(cfg, command),
-        Command::Embed { .. } => embed_command(cfg, command),
-        Command::Serve { max_len } => {
-            let mut encoder = cfg.load_encoder(None, *max_len)?;
-            crate::serve::run(&mut encoder)
-        }
+        Command::Similarity { max_len, .. }
+        | Command::Embed { max_len, .. }
+        | Command::Serve { max_len } => *max_len,
+        Command::Languages | Command::DeviceInfo => None,
     }
+}
+
+fn dispatch(
+    cfg: &LoadConfig,
+    registry: &Registry,
+    cli: &Cli,
+    cli_max_len: Option<usize>,
+) -> Result<()> {
+    match &cli.command {
+        Command::DeviceInfo => device_info(cfg),
+        Command::Languages => unreachable!("languages short-circuits before model resolution"),
+        Command::Similarity { .. } => similarity_command(cfg, &cli.command),
+        Command::Embed { .. } => embed_command(cfg, &cli.command),
+        Command::Serve { .. } => crate::serve::run(
+            registry.clone(),
+            ServeOptions {
+                language: cli.language.clone(),
+                preference: cfg.preference,
+                dtype: cfg.dtype,
+                recipe_threshold: cfg.threshold,
+                max_len: cli_max_len,
+            },
+        ),
+    }
+}
+
+/// Everything `serve` needs to build an encoder per requested language.
+pub struct ServeOptions {
+    pub language: Option<String>,
+    pub preference: DevicePreference,
+    pub dtype: candle_core::DType,
+    pub recipe_threshold: Option<f32>,
+    pub max_len: Option<usize>,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -69,30 +121,29 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         text_b_file,
         stdin,
         threshold,
-        max_len,
+        max_len: _,
     } = command
     else {
         unreachable!("similarity_command called with another subcommand")
     };
     if *stdin {
         let pairs = batch::read_stdin_pairs()?;
-        let mut encoder = cfg.load_encoder(*threshold, *max_len)?;
+        let mut encoder = cfg.load_encoder(*threshold)?;
         let multi = pairs.len() > 1;
         for (index, pair) in pairs.iter().enumerate() {
             let mut verdict = encoder.similarity(&pair.text_a, &pair.text_b)?;
             if multi {
                 verdict.index = Some(index);
             }
-            println!("{}", serde_json::to_string(&verdict)?);
+            print_verdict(cfg, &verdict)?;
         }
         return Ok(());
     }
     let pair = read_pair(text_a, text_b, text_a_file, text_b_file)?;
     validate_pair(&pair.text_a, &pair.text_b)?;
-    let mut encoder = cfg.load_encoder(*threshold, *max_len)?;
+    let mut encoder = cfg.load_encoder(*threshold)?;
     let verdict = encoder.similarity(&pair.text_a, &pair.text_b)?;
-    println!("{}", serde_json::to_string(&verdict)?);
-    Ok(())
+    print_verdict(cfg, &verdict)
 }
 
 fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -100,37 +151,45 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         text,
         text_file,
         stdin,
-        max_len,
+        max_len: _,
     } = command
     else {
         unreachable!("embed_command called with another subcommand")
     };
     if *stdin {
         let texts = batch::read_stdin_texts()?;
-        let mut encoder = cfg.load_encoder(None, *max_len)?;
+        let mut encoder = cfg.load_encoder(None)?;
         let multi = texts.len() > 1;
         for (index, value) in texts.iter().enumerate() {
             let verdict = encoder.embed_verdict(value, multi.then_some(index))?;
-            println!("{}", serde_json::to_string(&verdict)?);
+            print_verdict(cfg, &verdict)?;
         }
         return Ok(());
     }
     let value = read_one(text, text_file, "text")?;
     validate_text(&value)?;
-    let mut encoder = cfg.load_encoder(None, *max_len)?;
+    let mut encoder = cfg.load_encoder(None)?;
     let verdict = encoder.embed_verdict(&value, None)?;
-    println!("{}", serde_json::to_string(&verdict)?);
+    print_verdict(cfg, &verdict)
+}
+
+fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<()> {
+    let value = cfg.tag(serde_json::to_value(verdict)?);
+    println!("{}", serde_json::to_string(&value)?);
     Ok(())
 }
 
-fn device_info(dir: &Path, preference: DevicePreference, recipe: &Recipe) -> Result<()> {
-    let choice = crate::device::DeviceChoice::select(preference)?;
+fn device_info(cfg: &LoadConfig) -> Result<()> {
+    let choice = crate::device::DeviceChoice::select(cfg.preference)?;
     println!(
         "{}",
         json!({
             "device": choice.name,
-            "model": dir.display().to_string(),
-            "recipe_threshold": recipe.threshold,
+            "language": cfg.language.name,
+            "model": cfg.language.dir.display().to_string(),
+            "checkpoint": cfg.language.checkpoint,
+            "recipe_threshold": cfg.threshold,
+            "max_len": cfg.max_len,
         })
     );
     Ok(())
@@ -140,17 +199,31 @@ fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
     if let Some(dir) = explicit {
         return Ok(dir);
     }
-    if let Ok(dir) = std::env::var("EG_JUDGE_MODEL") {
-        if !dir.is_empty() {
-            return Ok(PathBuf::from(dir));
-        }
+    if let Some(dir) = env_path("EG_ENGRAM_MODELS") {
+        return Ok(dir);
     }
-    let home = std::env::var("HOME")
-        .map_err(|_| Error::Input("HOME is unset; pass --model".to_string()))?;
-    Ok(PathBuf::from(home)
-        .join(".engram")
-        .join("judge")
-        .join("model"))
+    let default_root = home()?.join(".engram").join("judge").join("models");
+    if default_root.join("index.json").exists() {
+        return Ok(default_root);
+    }
+    // Legacy single-checkpoint override, only until a registry is installed.
+    if let Some(dir) = env_path("EG_JUDGE_MODEL") {
+        return Ok(dir);
+    }
+    Ok(default_root)
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    match std::env::var(name) {
+        Ok(value) if !value.is_empty() => Some(PathBuf::from(value)),
+        _ => None,
+    }
+}
+
+fn home() -> Result<PathBuf> {
+    std::env::var("HOME")
+        .map(PathBuf::from)
+        .map_err(|_| Error::Input("HOME is unset; pass --model".to_string()))
 }
 
 /// Resolve inline flags, `*-file` flags, or (as the last resort) a single JSON
@@ -184,6 +257,7 @@ fn read_one(inline: &Option<String>, file: &Option<PathBuf>, label: &str) -> Res
         return std::fs::read_to_string(path)
             .map_err(|e| Error::Input(format!("{}: {e}", path.display())));
     }
+
     Err(Error::Input(format!(
         "missing {label}: pass the inline flag or its *-file form"
     )))

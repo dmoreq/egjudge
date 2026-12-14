@@ -1,21 +1,25 @@
-//! Persistent stdio coprocess for the MCP server path: the checkpoint loads
+//! Persistent stdio coprocess for the MCP server path: each checkpoint loads
 //! once and every request line answers in place, removing the per-call
 //! process spawn and Metal warm-up from multi-call sessions.
 //!
 //! Protocol: one NDJSON request per stdin line (`{"text_a": "...",
 //! "text_b": "..."}` or `{"text": "..."}`), one NDJSON verdict line per
-//! request on stdout, flushed immediately. EOF ends the session with exit 0. A
-//! malformed line answers with a `decision: "error"` verdict and keeps the
-//! session alive — one bad request must never kill the pipe for the callers
-//! behind it.
+//! request on stdout, flushed immediately. An optional `"language"` field picks
+//! the checkpoint for that line; omitted, the CLI language or the registry
+//! default is used. EOF ends the session with exit 0. A malformed line answers
+//! with a `decision: "error"` verdict and keeps the session alive — one bad
+//! request must never kill the pipe for the callers behind it.
 
+use std::collections::HashMap;
 use std::io::Write;
 
-use serde_json::json;
+use serde_json::{json, Value};
 
 use crate::batch::{read_bounded, validate_pair, validate_text, PairPayload, TextPayload};
 use crate::bi_encoder::BiEncoder;
 use crate::error::{Error, Result};
+use crate::languages::Registry;
+use crate::run::ServeOptions;
 
 /// Upper bound on one request line. Lines beyond it answer `error` instead of
 /// growing memory without bound.
@@ -48,10 +52,59 @@ pub fn parse_request(line: &str) -> Result<ServeRequest> {
     Ok(request)
 }
 
+/// Language named on this line, if any. Parsed separately so the payload types stay minimal.
+fn requested_language(line: &str) -> Option<String> {
+    serde_json::from_str::<Value>(line).ok().and_then(|value| {
+        value
+            .get("language")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    })
+}
+
+/// Encoders are built on first use and reused for the rest of the session.
+struct Encoders {
+    registry: Registry,
+    options: ServeOptions,
+    loaded: HashMap<String, BiEncoder>,
+}
+
+impl Encoders {
+    fn get(&mut self, requested: Option<&str>) -> Result<(String, &mut BiEncoder)> {
+        let language = self.registry.resolve(requested)?;
+        let name = language.name.to_string();
+        if !self.loaded.contains_key(&name) {
+            let threshold = language
+                .threshold
+                .or(self.options.recipe_threshold)
+                .unwrap_or(0.5);
+            let max_len = self
+                .options
+                .max_len
+                .or(language.max_len)
+                .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN);
+            let encoder = BiEncoder::load(
+                &language.dir,
+                self.options.preference,
+                self.options.dtype,
+                threshold,
+                max_len,
+            )?;
+            self.loaded.insert(name.clone(), encoder);
+        }
+        let encoder = self.loaded.get_mut(&name).expect("just inserted");
+        Ok((name, encoder))
+    }
+}
+
 /// Run the serve loop. Returns when stdin closes or a fatal I/O error occurs;
 /// per-request failures answer as error verdicts and never break the session.
-/// The per-side token cap is fixed at encoder construction.
-pub fn run(encoder: &mut BiEncoder) -> Result<()> {
+pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
+    let mut encoders = Encoders {
+        registry,
+        options,
+        loaded: HashMap::new(),
+    };
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
     let stdout = std::io::stdout();
@@ -68,26 +121,33 @@ pub fn run(encoder: &mut BiEncoder) -> Result<()> {
             ))
         } else {
             let line = String::from_utf8_lossy(&raw);
-            dispatch_line(encoder, line.trim())?
+            dispatch_line(&mut encoders, line.trim())?
         };
         writeln!(out, "{verdict}")?;
         out.flush()?;
     }
 }
 
-fn dispatch_line(encoder: &mut BiEncoder, line: &str) -> Result<serde_json::Value> {
-    match parse_request(line) {
-        Ok(ServeRequest::Similarity(pair)) => Ok(serde_json::to_value(
-            encoder.similarity(&pair.text_a, &pair.text_b)?,
-        )?),
-        Ok(ServeRequest::Embed(item)) => Ok(serde_json::to_value(
-            encoder.embed_verdict(&item.text, None)?,
-        )?),
-        Err(err) => Ok(error_verdict(&err.to_string())),
-    }
+fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<Value> {
+    let language = requested_language(line).or_else(|| encoders.options.language.clone());
+    let (name, encoder) = match encoders.get(language.as_deref()) {
+        Ok(pair) => pair,
+        Err(err) => return Ok(error_verdict(&err.to_string())),
+    };
+    let mut verdict = match parse_request(line) {
+        Ok(ServeRequest::Similarity(pair)) => {
+            serde_json::to_value(encoder.similarity(&pair.text_a, &pair.text_b)?)?
+        }
+        Ok(ServeRequest::Embed(item)) => {
+            serde_json::to_value(encoder.embed_verdict(&item.text, None)?)?
+        }
+        Err(err) => return Ok(error_verdict(&err.to_string())),
+    };
+    verdict["language"] = json!(name);
+    Ok(verdict)
 }
 
-fn error_verdict(message: &str) -> serde_json::Value {
+fn error_verdict(message: &str) -> Value {
     json!({
         "decision": "error",
         "error": message,
@@ -145,5 +205,17 @@ mod tests {
             ServeRequest::Embed(item) => assert_eq!(item.text, "hello"),
             ServeRequest::Similarity(_) => panic!("expected Embed"),
         }
+    }
+
+    #[test]
+    fn language_field_is_read_without_disturbing_the_payload() {
+        let line = "{\"language\":\"python\",\"text_a\":\"a\",\"text_b\":\"b\"}";
+        assert_eq!(requested_language(line).as_deref(), Some("python"));
+        let request = parse_request(line).unwrap();
+        assert!(matches!(request, ServeRequest::Similarity(_)));
+        assert_eq!(
+            requested_language("{\"text_a\":\"a\",\"text_b\":\"b\"}"),
+            None
+        );
     }
 }

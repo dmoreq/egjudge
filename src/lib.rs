@@ -6,6 +6,7 @@ pub mod cli;
 pub mod config;
 pub mod device;
 pub mod error;
+pub mod languages;
 pub mod model;
 pub mod recipe;
 pub mod run;

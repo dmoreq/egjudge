@@ -254,3 +254,61 @@ fn embed_stdin_conflicts_with_text() {
         .expect("run");
     assert_eq!(output.status.code(), Some(2));
 }
+
+#[test]
+fn languages_lists_a_bare_checkpoint_as_python() {
+    let output = Command::new(binary())
+        .arg("languages")
+        .arg("--model")
+        .arg("/nonexistent/eg-judge-model")
+        .output()
+        .expect("run");
+    assert!(output.status.success(), "{:?}", output.status);
+    let line = String::from_utf8_lossy(&output.stdout);
+    let value: serde_json::Value = serde_json::from_str(line.trim()).expect("json");
+    assert_eq!(value["default"], "python");
+    assert_eq!(value["languages"][0]["language"], "python");
+}
+
+#[test]
+fn unknown_language_exits_one_and_names_the_installed_set() {
+    let output = Command::new(binary())
+        .args([
+            "similarity",
+            "--language",
+            "rust",
+            "--text-a",
+            "fn a() {}",
+            "--text-b",
+            "fn b() {}",
+        ])
+        .arg("--model")
+        .arg("/nonexistent/eg-judge-model")
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("not installed"), "{stderr}");
+    assert!(stderr.contains("python"), "{stderr}");
+}
+
+#[test]
+fn language_flag_is_accepted_before_the_model_loads() {
+    let output = Command::new(binary())
+        .args([
+            "similarity",
+            "--language",
+            "python",
+            "--text-a",
+            "fn a() {}",
+            "--text-b",
+            "fn b() {}",
+        ])
+        .arg("--model")
+        .arg("/nonexistent/eg-judge-model")
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(6));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("model error"), "{stderr}");
+}
