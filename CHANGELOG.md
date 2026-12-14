@@ -3,6 +3,18 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.6] - 2026-12-14
+
+### Fixed
+- Registry (`src/languages.rs`, `src/run.rs`): a corrupt `index.json` (broken symlink, directory, or oversized file) now fails with exit `1` instead of silently degrading to a bare `python` checkpoint at the registry root. Only a missing `index.json` means "bare checkpoint", matching the `tokenizer_config.json` boundary from `1.1.5`.
+- Model loader (`src/model/mod.rs`): `unpack_int8` requires exactly one scale per quantised row and reports expected vs actual, so a truncated `.q8` export fails at load with a named error instead of an opaque reshape failure.
+- Tokenizer (`src/tokenizer.rs`): `tokenizer.json` is read through the symlink-safe, 8 MiB-capped regular-file reader before parsing, the same boundary `tokenizer_config.json` already had.
+- CLI (`src/run.rs`): a closed stdout is now an I/O error (exit `6`) instead of a `println!` panic (exit `101`), keeping a dead consumer inside the documented exit-code contract.
+
+### Notes
+- No latency change: 252 pairs on Metal, `--max-len 2048`; similarity values and decisions are identical to `1.1.5` and p50/p95 stay within noise.
+- Investigated and rejected: rounding `similarity.threshold` to 4 decimals. `serde_json` already emits the `f32` shortest round-trip (`0.53`), so the wire value was never `0.5299999713897705`; no code change was warranted.
+
 ## [1.1.5] - 2026-12-14
 
 ### Fixed
