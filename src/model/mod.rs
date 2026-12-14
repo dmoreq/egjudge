@@ -3,6 +3,7 @@
 pub mod attention;
 pub mod encoder;
 pub mod norm;
+pub mod rope;
 
 use std::collections::HashMap;
 use std::path::Path;
