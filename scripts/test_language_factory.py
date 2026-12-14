@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 
-from language_factory import code_header, header_tokens
+from language_factory import code_header, header_prefix, header_tokens
 
 PY = """def clamp(value: int, low: int, high: int) -> int:
     if value < low:
@@ -49,10 +49,17 @@ def main() -> int:
     print(f"{'ok' if bounded else 'FAIL':4} header-bound: {len(header.split())} words")
     if not bounded:
         failures.append("header-bound")
-    dropped = code_header(PY, "python", keep=0.5, seed=3)
-    print(f"{'ok' if len(dropped) <= len(header) else 'FAIL':4} header-dropout: {dropped!r}")
-    if len(dropped) > len(header):
-        failures.append("header-dropout")
+    # Snippet-level dropout: some snippets get the whole header, the rest get none.
+    kept = [header_prefix(PY, "python", keep=0.5, seed=seed) for seed in range(8)]
+    with_header = [text for text in kept if text != PY]
+    whole = all(text.endswith(PY) and text.split("\n")[0] == header for text in with_header)
+    mixed = 0 < len(with_header) < len(kept)
+    print(f"{'ok' if whole else 'FAIL':4} header-dropout-whole: {len(with_header)}/{len(kept)} snippets kept the full header")
+    print(f"{'ok' if mixed else 'FAIL':4} header-dropout-mixed")
+    if not whole:
+        failures.append("header-dropout-whole")
+    if not mixed:
+        failures.append("header-dropout-mixed")
     if failures:
         print(f"\n{len(failures)} failing: {', '.join(failures)}")
         return 1

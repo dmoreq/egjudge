@@ -1,0 +1,12 @@
+{
+  "arm": "eg-judge-metal",
+  "veto_count": {},
+  "threshold": null,
+  "pairs": 164,
+  "runs": 1,
+  "swap": false,
+  "wall_ms": 1097.1,
+  "spend": {},
+  "disk_mb": 57.24,
+  "out": "bench/dev/results/arm-rust.jsonl"
+}

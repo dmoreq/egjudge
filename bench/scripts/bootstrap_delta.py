@@ -58,6 +58,7 @@ def main() -> int:
     if not pairs:
         raise SystemExit("no overlapping pairs for that language/slice")
 
+    n = len(pairs)
     base_f1 = f1(pairs)
     cand_rows = [cand[p["pair_id"]] for p in pairs]
     cand_f1 = f1(cand_rows)
@@ -68,13 +69,21 @@ def main() -> int:
     b = sum(1 for p, q in zip(pairs, cand_rows) if correct(p) and not correct(q))
     c = sum(1 for p, q in zip(pairs, cand_rows) if not correct(p) and correct(q))
 
+    # Cluster resampling: whole `source_id` groups move together, because pairs
+    # from one source are not independent samples of code.
+    clusters: dict[str, list[int]] = {}
+    for index, row in enumerate(pairs):
+        clusters.setdefault(row.get("source_id") or row["pair_id"], []).append(index)
+    cluster_keys = sorted(clusters)
+
     rng = random.Random(args.seed)
     deltas = []
-    n = len(pairs)
     for _ in range(args.reps):
-        sample = [rng.randrange(n) for _ in range(n)]
-        left = [pairs[i] for i in sample]
-        right = [cand_rows[i] for i in sample]
+        picked: list[int] = []
+        for _ in range(len(cluster_keys)):
+            picked.extend(clusters[cluster_keys[rng.randrange(len(cluster_keys))]])
+        left = [pairs[i] for i in picked]
+        right = [cand_rows[i] for i in picked]
         deltas.append(f1(right) - f1(left))
     deltas.sort()
     lo = deltas[int(0.025 * len(deltas))]
@@ -87,6 +96,7 @@ def main() -> int:
         "candidate_f1": round(cand_f1, 4),
         "delta_pp": round((cand_f1 - base_f1) * 100, 2),
         "ci95_pp": [round(lo * 100, 2), round(hi * 100, 2)],
+        "clusters": len(cluster_keys),
         "discordant": {"base_only_correct": b, "candidate_only_correct": c},
         "mcnemar_p": round(mcnemar_exact(b, c), 6),
     }, indent=2))

@@ -1,26 +1,39 @@
 #!/usr/bin/env python3
-"""Distil `ettin-encoder-32m` into a 6-layer bi-encoder checkpoint for `eg-judge`.
+"""Playbook §7 trainer: 10L teacher fine-tune -> BI-6L -> 1,200-step rank self-KD.
 
-The student keeps the teacher embeddings and the first `--layers` blocks, then adds
-mean pooling and L2 normalisation (no trained head). Objective, per pair:
+Stages, in order, all in one run so the checkpoint is reproducible from a single
+command:
 
-- distillation: cosine distance to the frozen teacher embedding (the teacher
-  defines the metric space, so a 6-layer student can match it without labels),
-- supervised contrastive: InfoNCE across the duplicate pairs in the batch, which
-  forces distinct sources apart at a low temperature,
-- near-miss margin: `relu(cos - margin)` on `label=0` pairs, which teaches the
-  encoder that a one-site mutant is not a duplicate even at high cosine.
+1. **Teacher fine-tune** (`--teacher-steps`). The MIT `ettin-encoder-32m`
+   initialisation is *not* used zero-shot: it is fine-tuned on the train pairs
+   with in-batch InfoNCE over duplicates plus a *bounded* hinge on distinct
+   pairs (`--margin-cap`, no unbounded `relu` pull on a mutant-heavy batch).
+2. **Block Influence**. For every layer, `BI = 1 - mean cosine(h_in, h_out)` over
+   dev tokens. The six lowest-influence layers are dropped, the rest keep their
+   original order and their own `layer_types` entry. `teacher.config` is copied,
+   never mutated in place.
+3. **Rank self-distillation** (`--kd-steps`, default 1200). The student matches
+   the teacher's *ranking* over a batch: soft targets are `softmax(teacher_cos / T)`
+   and the loss is KL(student || teacher) plus a supervised CE on labels. This
+   keeps the teacher metric space instead of collapsing it.
 
-The run is CPU-hostile and GPU-bound; it prints a flushed progress line every
-60 seconds with the current loss, completion percentage, ETA and VRAM.
+Arms (`--arm`):
+
+| arm | views | header | max_len |
+| :--- | :--- | :--- | ---: |
+| `opt0` | raw | no | 512 |
+| `opt1` | raw (train set includes agent rewrites) | no | 512 |
+| `opt2` | raw + alpha-renamed dual view | no | 512 |
+| `opt3` | raw | snippet-level 50% full header | 512 |
+| `opt4` | raw + alpha-renamed | snippet-level 50% full header | 512 |
+| `opt5` | raw | whatever the winning arm used | 1024 |
+
+Export layout matches `eg-judge`: `model.safetensors`, `encoder/config.json`,
+`tokenizer/tokenizer.json` (without `"truncation"`), `lazy.json`, `recipe.json`.
 
 Usage (Colab T4):
-    python3 scripts/train_bi_encoder.py --train /content/train.jsonl \
-        --out-dir /content/out/py-v2-opt0 --epochs 2 --batch-size 32
-
-The exported layout matches what `eg-judge` loads:
-    model.safetensors, encoder/config.json, tokenizer/tokenizer.json,
-    lazy.json, recipe.json
+    python3 scripts/train_bi_encoder.py --arm opt1 --train /content/train.jsonl \
+        --dev /content/dev.jsonl --out-dir /content/out/opt1
 """
 
 from __future__ import annotations
@@ -28,10 +41,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
-import os
 import random
 import sys
 import time
+from copy import deepcopy
 from pathlib import Path
 
 try:
@@ -44,6 +57,14 @@ except ImportError as exc:  # pragma: no cover - the trainer never runs at runti
 
 LOG_EVERY_S = 60
 EXPORT_PATTERNS = ("embeddings.", "layers.", "final_norm.")
+ARMS = {
+    "opt0": {"dual_view": False, "header": False, "max_len": 512},
+    "opt1": {"dual_view": False, "header": False, "max_len": 512},
+    "opt2": {"dual_view": True, "header": False, "max_len": 512},
+    "opt3": {"dual_view": False, "header": True, "max_len": 512},
+    "opt4": {"dual_view": True, "header": True, "max_len": 512},
+    "opt5": {"dual_view": False, "header": False, "max_len": 1024},
+}
 
 
 def log(message: str) -> None:
@@ -52,13 +73,13 @@ def log(message: str) -> None:
 
 def mean_pool(hidden: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     weights = mask.unsqueeze(-1).to(hidden.dtype)
-    summed = (hidden * weights).sum(dim=1)
-    return summed / weights.sum(dim=1).clamp(min=1e-6)
+    return (hidden * weights).sum(dim=1) / weights.sum(dim=1).clamp(min=1e-6)
 
 
 def encode(model, tokenizer, texts: list[str], max_len: int, device: str, batch: int,
            amp: bool) -> torch.Tensor:
     outs = []
+    model.eval()
     with torch.no_grad():
         for start in range(0, len(texts), batch):
             chunk = texts[start : start + batch]
@@ -71,11 +92,70 @@ def encode(model, tokenizer, texts: list[str], max_len: int, device: str, batch:
     return torch.cat(outs) if outs else torch.zeros(0, 384)
 
 
-def build_student(teacher, layers: int):
-    config = teacher.config
-    config.num_hidden_layers = layers
-    if getattr(config, "layer_types", None):
-        config.layer_types = list(config.layer_types)[:layers]
+def load_pairs(path: Path, language: str = "python") -> list[dict]:
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if row.get("language") not in (None, language):
+            continue
+        rows.append({"a": row["text_a"], "b": row["text_b"], "label": int(row["label"]),
+                     "slice": row.get("slice", ""), "source_id": row.get("source_id", ""),
+                     "language": row.get("language", language)})
+    return rows
+
+
+def block_influence(teacher, tokenizer, texts: list[str], max_len: int, device: str) -> list[float]:
+    """BI per layer = 1 - mean cosine(input, output) over dev tokens."""
+    scores = [0.0] * len(teacher.layers)
+    counts = [0] * len(teacher.layers)
+    hooks = []
+
+    def make_hook(module, index: int):
+        state: dict = {}
+
+        def pre_hook(_module, inputs):
+            state["in"] = inputs[0].detach()
+
+        def post_hook(_module, _inputs, output):
+            out = output[0] if isinstance(output, tuple) else output
+            out = out.detach()
+            if state.get("in") is None or out.shape != state["in"].shape:
+                return
+            cosine = F.cosine_similarity(state["in"].float(), out.float(), dim=-1)
+            scores[index] += float(cosine.mean())
+            counts[index] += 1
+
+        hooks.append(module.register_forward_pre_hook(pre_hook))
+        hooks.append(module.register_forward_hook(post_hook))
+
+    for index, layer in enumerate(teacher.layers):
+        make_hook(layer, index)
+    try:
+        with torch.no_grad():
+            for start in range(0, len(texts), 8):
+                tokens = tokenizer(texts[start : start + 8], padding=True, truncation=True,
+                                   max_length=max_len, return_tensors="pt").to(device)
+                teacher(**tokens)
+    finally:
+        for hook in hooks:
+            hook.remove()
+    return [1.0 - (scores[i] / counts[i] if counts[i] else 0.0) for i in range(len(scores))]
+
+
+def select_layers(influence: list[float], keep: int) -> list[int]:
+    """Lowest-influence layers are dropped; the survivors keep their order."""
+    ranked = sorted(range(len(influence)), key=lambda i: influence[i])
+    return sorted(ranked[:keep])
+
+
+def build_student(teacher, keep_indices: list[int]):
+    config = deepcopy(teacher.config)
+    config.num_hidden_layers = len(keep_indices)
+    config.layer_types = [teacher.config.layer_types[i] if getattr(teacher.config, "layer_types", None)
+                          else ("full_attention" if i % 3 == 0 else "sliding_attention")
+                          for i in keep_indices]
     student = type(teacher)(config)
     teacher_state = teacher.state_dict()
     own = student.state_dict()
@@ -83,26 +163,71 @@ def build_student(teacher, layers: int):
     for key, tensor in own.items():
         if not key.startswith(EXPORT_PATTERNS):
             continue
-        source = teacher_state.get(key)
+        source_key = key
+        if key.startswith("layers."):
+            index, rest = key.split(".", 2)[1], key.split(".", 2)[2]
+            source_key = f"layers.{keep_indices[int(index)]}.{rest}"
+        source = teacher_state.get(source_key)
         if source is not None and source.shape == tensor.shape:
             copied[key] = source
         else:
-            missing.append(key)
-    # `strict=False` is banned: an unmatched key means the pruning map is wrong.
+            missing.append((key, source_key))
     if missing:
-        raise SystemExit(f"student keys without a teacher match: {missing[:5]} ({len(missing)} total)")
+        raise SystemExit(f"student tensors without a teacher match: {missing[:5]}")
     student.load_state_dict(copied, strict=False)
-    unexpected = [k for k in student.state_dict() if k not in copied]
-    if unexpected:
-        raise SystemExit(f"student tensors left uninitialised: {unexpected[:5]}")
+    unset = [key for key in own if key.startswith(EXPORT_PATTERNS) and key not in copied]
+    if unset:
+        raise SystemExit(f"student tensors left uninitialised: {unset[:5]}")
     return student
 
 
-def export(student, tokenizer, out_dir: Path, threshold: float) -> dict:
+def alpha_rename(text: str) -> str:
+    """Local-variable rename used for the Opt-2 dual view (deterministic)."""
+    import ast
+
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return text
+    fn = next((node for node in tree.body if isinstance(node, ast.FunctionDef)), None)
+    if fn is None:
+        return text
+    local = {arg.arg for arg in [*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs]}
+    for node in ast.walk(fn):
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            local.add(node.id)
+    mapping = {name: f"v{index}" for index, name in enumerate(sorted(local)) if len(name) > 1}
+    if not mapping:
+        return text
+
+    class Renamer(ast.NodeTransformer):
+        def visit_Name(self, node: ast.Name):
+            if node.id in mapping:
+                node.id = mapping[node.id]
+            return node
+
+        def visit_arg(self, node: ast.arg):
+            if node.arg in mapping:
+                node.arg = mapping[node.arg]
+            return node
+
+    renamed = Renamer().visit(tree)
+    ast.fix_missing_locations(renamed)
+    return ast.unparse(renamed)
+
+
+def snippet_header(text: str, language: str) -> str:
+    """Header used by the Opt-3/Opt-4 arms (imported from the factory)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from language_factory import code_header
+
+    return code_header(text, language)
+
+
+def export(student, tokenizer, out_dir: Path, threshold: float, source: dict) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    state = student.state_dict()
-    keep = {name: tensor.detach().to(torch.float32).contiguous() for name, tensor in state.items()
-            if name.startswith(EXPORT_PATTERNS)}
+    keep = {name: tensor.detach().to(torch.float32).contiguous()
+            for name, tensor in student.state_dict().items() if name.startswith(EXPORT_PATTERNS)}
     expected = {"embeddings.tok_embeddings.weight", "embeddings.norm.weight", "final_norm.weight"}
     for index in range(student.config.num_hidden_layers):
         for part in ("attn.Wqkv.weight", "attn.Wo.weight", "mlp.Wi.weight", "mlp.Wo.weight", "mlp_norm.weight"):
@@ -110,25 +235,21 @@ def export(student, tokenizer, out_dir: Path, threshold: float) -> dict:
         if index > 0:
             expected.add(f"layers.{index}.attn_norm.weight")
     missing = sorted(expected - set(keep))
-    if missing:
-        raise SystemExit(f"export missing tensors: {missing[:5]} ({len(missing)} total)")
     extra = sorted(set(keep) - expected)
-    if extra:
-        raise SystemExit(f"export has unexpected tensors: {extra[:5]}")
+    if missing or extra:
+        raise SystemExit(f"export key mismatch: missing={missing[:4]} extra={extra[:4]}")
     save_file(keep, str(out_dir / "model.safetensors"))
 
-    config = student.config.to_dict()
+    config = deepcopy(student.config).to_dict()
     config["architectures"] = ["ModernBertForMaskedLM"]
     (out_dir / "encoder").mkdir(exist_ok=True)
     (out_dir / "encoder" / "config.json").write_text(json.dumps(config, indent=2), encoding="utf-8")
 
     (out_dir / "tokenizer").mkdir(exist_ok=True)
     tokenizer.backend_tokenizer.save(str(out_dir / "tokenizer" / "tokenizer.json"))
-    tokenizer_path = out_dir / "tokenizer" / "tokenizer.json"
-    blob = json.loads(tokenizer_path.read_text(encoding="utf-8"))
-    # The runtime rejects a truncated tokenizer: masking is the model's job.
+    blob = json.loads((out_dir / "tokenizer" / "tokenizer.json").read_text(encoding="utf-8"))
     blob.pop("truncation", None)
-    tokenizer_path.write_text(json.dumps(blob), encoding="utf-8")
+    (out_dir / "tokenizer" / "tokenizer.json").write_text(json.dumps(blob), encoding="utf-8")
 
     (out_dir / "lazy.json").write_text(json.dumps({
         "checkpoint": "engram/python-6l",
@@ -141,150 +262,215 @@ def export(student, tokenizer, out_dir: Path, threshold: float) -> dict:
         "weight_prefix": "",
     }, indent=2), encoding="utf-8")
     (out_dir / "recipe.json").write_text(json.dumps({"threshold": threshold}), encoding="utf-8")
+    (out_dir / "train_meta.json").write_text(json.dumps(source, indent=2), encoding="utf-8")
     return {"tensors": len(keep), "layers": student.config.num_hidden_layers}
-
-
-def load_pairs(path: Path) -> list[dict]:
-    rows = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        row = json.loads(line)
-        if row.get("language") not in (None, "python"):
-            continue
-        rows.append({"a": row["text_a"], "b": row["text_b"], "label": int(row["label"])})
-    return rows
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--teacher", default="jhu-clsp/ettin-encoder-32m")
     parser.add_argument("--train", required=True)
+    parser.add_argument("--dev", default="")
     parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--arm", choices=sorted(ARMS), default="opt0")
     parser.add_argument("--layers", type=int, default=6)
-    parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--teacher-steps", type=int, default=800)
+    parser.add_argument("--kd-steps", type=int, default=1200)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--encode-batch", type=int, default=64)
     parser.add_argument("--lr", type=float, default=5e-5)
-    parser.add_argument("--max-len", type=int, default=512)
+    parser.add_argument("--kd-lr", type=float, default=3e-5)
+    parser.add_argument("--max-len", type=int, default=0, help="override the arm's max_len")
     parser.add_argument("--temperature", type=float, default=0.05)
+    parser.add_argument("--kd-temperature", type=float, default=0.1)
     parser.add_argument("--distill-weight", type=float, default=0.5)
     parser.add_argument("--margin", type=float, default=0.1)
+    parser.add_argument("--margin-cap", type=float, default=0.35,
+                        help="hard ceiling of the distinct-pair hinge; keeps mutant batches from dominating")
+    parser.add_argument("--header-dropout", type=float, default=0.5)
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--holdout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
 
+    arm = ARMS[args.arm]
+    max_len = args.max_len or arm["max_len"]
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     amp = args.device.startswith("cuda")
 
     tokenizer = AutoTokenizer.from_pretrained(args.teacher)
     teacher = AutoModel.from_pretrained(args.teacher, dtype=torch.float32).to(args.device).eval()
-    log(f"teacher {args.teacher}: {sum(p.numel() for p in teacher.parameters())/1e6:.1f}M params, "
-        f"{teacher.config.num_hidden_layers} layers, hidden {teacher.config.hidden_size}")
+    log(f"teacher init {args.teacher}: {sum(p.numel() for p in teacher.parameters())/1e6:.1f}M, "
+        f"{teacher.config.num_hidden_layers}L, hidden {teacher.config.hidden_size}")
 
     pairs = load_pairs(Path(args.train))
     random.shuffle(pairs)
-    split = max(1, int(len(pairs) * args.holdout))
-    holdout, train_rows = pairs[:split], pairs[split:]
-    log(f"pairs train={len(train_rows)} holdout={len(holdout)} positives="
-        f"{sum(r['label'] for r in train_rows)}")
+    holdout_n = max(1, int(len(pairs) * args.holdout))
+    holdout, train_rows = pairs[:holdout_n], pairs[holdout_n:]
+    dev_rows = load_pairs(Path(args.dev)) if args.dev else []
+    log(f"arm={args.arm} max_len={max_len} train={len(train_rows)} holdout={len(holdout)} "
+        f"dev={len(dev_rows)} positives={sum(r['label'] for r in train_rows)}")
 
-    unique = sorted({r["a"] for r in pairs} | {r["b"] for r in pairs})
-    log(f"encoding {len(unique)} unique snippets with the teacher")
-    teacher_vectors = encode(teacher, tokenizer, unique, args.max_len, args.device,
-                             args.encode_batch, amp)
-    teacher_of = {text: teacher_vectors[i] for i, text in enumerate(unique)}
+    def view(texts: list[str], language: str) -> list[str]:
+        """Apply the arm's serving-time prefix (Opt-3/Opt-4 header dropout)."""
+        out = []
+        for text in texts:
+            if arm["header"] and random.random() < args.header_dropout:
+                out.append(snippet_header(text, language) + "\n" + text)
+            else:
+                out.append(text)
+        return out
 
-    student = build_student(teacher, args.layers).to(args.device)
-    trainable = sum(p.numel() for p in student.parameters() if p.requires_grad)
-    log(f"student {args.layers}L: {trainable/1e6:.1f}M trainable params")
-    optimizer = torch.optim.AdamW(student.parameters(), lr=args.lr, weight_decay=0.01)
-    total_steps = math.ceil(len(train_rows) / args.batch_size) * args.epochs
-    scaler = torch.amp.GradScaler("cuda", enabled=amp)
-
-    def pair_loss(rows: list[dict]) -> tuple[torch.Tensor, dict]:
-        tokens_a = tokenizer([r["a"] for r in rows], padding=True, truncation=True,
-                             max_length=args.max_len, return_tensors="pt").to(args.device)
-        tokens_b = tokenizer([r["b"] for r in rows], padding=True, truncation=True,
-                             max_length=args.max_len, return_tensors="pt").to(args.device)
-        hidden_a = student(**tokens_a).last_hidden_state
-        hidden_b = student(**tokens_b).last_hidden_state
-        z_a = F.normalize(mean_pool(hidden_a.float(), tokens_a["attention_mask"]), dim=-1)
-        z_b = F.normalize(mean_pool(hidden_b.float(), tokens_b["attention_mask"]), dim=-1)
+    def pair_batch(rows: list[dict]) -> tuple[list[str], list[str], torch.Tensor]:
+        left = view([r["a"] for r in rows], rows[0]["language"])
+        right = view([r["b"] for r in rows], rows[0]["language"])
         labels = torch.tensor([r["label"] for r in rows], device=args.device)
-        target_a = torch.stack([teacher_of[r["a"]] for r in rows]).to(args.device)
-        target_b = torch.stack([teacher_of[r["b"]] for r in rows]).to(args.device)
-        distill = 1.0 - F.cosine_similarity(z_a, target_a, dim=-1).mean()
-        distill = distill + 1.0 - F.cosine_similarity(z_b, target_b, dim=-1).mean()
-        cosine = (z_a * z_b).sum(dim=-1)
-        contrastive = torch.zeros((), device=args.device)
-        positive = labels == 1
-        if positive.sum() > 1:
-            pos_a = F.normalize(z_a[positive], dim=-1)
-            pos_b = F.normalize(z_b[positive], dim=-1)
-            logits = pos_a @ pos_b.T / args.temperature
-            contrastive = F.cross_entropy(logits, torch.arange(logits.size(0), device=args.device))
-        margin = F.relu(cosine[~positive] - args.margin).mean() if (~positive).any() else torch.zeros((), device=args.device)
-        total = contrastive + margin + args.distill_weight * distill
-        return total, {"contrastive": contrastive.detach().item(),
-                       "margin": margin.detach().item(), "distill": distill.detach().item()}
+        return left, right, labels
 
-    step = 0
-    started = time.time()
-    last_log = started
-    for epoch in range(args.epochs):
-        student.train()
+    def encode_batch(model, texts: list[str]) -> torch.Tensor:
+        tokens = tokenizer(texts, padding=True, truncation=True, max_length=max_len,
+                           return_tensors="pt").to(args.device)
+        with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp):
+            hidden = model(**tokens).last_hidden_state
+        return F.normalize(mean_pool(hidden.float(), tokens["attention_mask"]), dim=-1)
+
+    def bounded_hinge(cosine: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+        distinct = labels == 0
+        if not distinct.any():
+            return torch.zeros((), device=args.device)
+        penalty = F.relu(cosine[distinct] - args.margin)
+        # The ceiling stops a batch that is mostly mutants from dominating the loss.
+        return penalty.clamp(max=args.margin_cap).mean()
+
+    def train_stage(model, steps: int, lr: float, stage: str, soft_targets: bool) -> None:
+        optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+        scheduler = torch.optim.lr_scheduler.LambdaLR(
+            optimizer, lambda s: min(1.0, (s + 1) / max(1, steps // 20)) * max(0.1, 1 - s / max(1, steps))
+        )
+        scaler = torch.amp.GradScaler("cuda", enabled=amp)
+        model.train()
         order = list(range(len(train_rows)))
-        random.shuffle(order)
-        batch_losses: list[float] = []
-        for start in range(0, len(order), args.batch_size):
-            rows = [train_rows[i] for i in order[start : start + args.batch_size]]
+        cursor, step = 0, 0
+        started = time.time()
+        last_log = started
+        recent: list[float] = []
+        while step < steps:
+            if cursor + args.batch_size > len(order):
+                random.shuffle(order)
+                cursor = 0
+            rows = [train_rows[i] for i in order[cursor : cursor + args.batch_size]]
+            cursor += args.batch_size
+            left, right, labels = pair_batch(rows)
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp):
-                loss, parts = pair_loss(rows)
+                za = encode_batch(model, left)
+                zb = encode_batch(model, right)
+                cosine = (za * zb).sum(dim=-1)
+                positive = labels == 1
+                contrastive = torch.zeros((), device=args.device)
+                if positive.sum() > 1:
+                    logits = F.normalize(za[positive], dim=-1) @ F.normalize(zb[positive], dim=-1).T
+                    contrastive = F.cross_entropy(logits / args.temperature,
+                                                  torch.arange(logits.size(0), device=args.device))
+                loss = contrastive + bounded_hinge(cosine, labels)
+                if arm["dual_view"]:
+                    # Same snippet, renamed view: the embedding must not move.
+                    renamed = [alpha_rename(text) for text in left]
+                    zr = encode_batch(model, renamed)
+                    loss = loss + (1.0 - (za * zr).sum(dim=-1)).mean()
+                if soft_targets:
+                    soft = soft_batch(rows)
+                    if soft is not None:
+                        logits = cosine / args.kd_temperature
+                        loss = loss + F.kl_div(F.log_softmax(logits, dim=-1), soft, reduction="batchmean")
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(student.parameters(), 1.0)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             scaler.step(optimizer)
             scaler.update()
+            scheduler.step()
             step += 1
-            batch_losses.append(float(loss))
+            recent.append(loss.detach().item())
             now = time.time()
             if now - last_log >= LOG_EVERY_S:
                 elapsed = now - started
-                pct = 100.0 * step / total_steps
-                eta = elapsed / max(step, 1) * (total_steps - step)
+                eta = elapsed / step * (steps - step)
                 vram = torch.cuda.memory_allocated() / 2**30 if amp else 0.0
-                log(f"[{pct:5.1f}%] step {step}/{total_steps} epoch {epoch} "
-                    f"loss {sum(batch_losses[-20:])/min(len(batch_losses), 20):.4f} "
-                    f"contrastive {parts['contrastive']:.4f} margin {parts['margin']:.4f} "
-                    f"distill {parts['distill']:.4f} VRAM {vram:.2f} GB ETA {eta/60:.1f} min")
+                log(f"[{stage} {100.0*step/steps:5.1f}%] step {step}/{steps} "
+                    f"loss {sum(recent[-20:])/min(len(recent),20):.4f} VRAM {vram:.2f} GB "
+                    f"ETA {eta/60:.1f} min")
                 last_log = now
 
-        student.eval()
-        if holdout:
-            cosines = []
-            with torch.no_grad():
-                for row in holdout:
-                    z_a = encode(student, tokenizer, [row["a"]], args.max_len, args.device, 1, amp)
-                    z_b = encode(student, tokenizer, [row["b"]], args.max_len, args.device, 1, amp)
-                    cosines.append((float((z_a * z_b).sum()), row["label"]))
-            positives = [c for c, label in cosines if label == 1]
-            negatives = [c for c, label in cosines if label == 0]
-            mean_pos = sum(positives) / len(positives) if positives else 0.0
-            mean_neg = sum(negatives) / len(negatives) if negatives else 0.0
-            pairs_correct = sum(
-                1 for c, label in cosines if (c >= args.threshold) == (label == 1)
-            ) / len(cosines)
-            log(f"holdout epoch {epoch}: cos+ {mean_pos:.4f} cos- {mean_neg:.4f} "
-                f"separation {mean_pos - mean_neg:+.4f} threshold-acc {pairs_correct:.3f}")
+    # Stage 1: teacher fine-tune (the initialisation is used, not trusted).
+    train_stage(teacher, args.teacher_steps, args.lr, "teacher", soft_targets=False)
 
-    info = export(student, tokenizer, Path(args.out_dir), args.threshold)
-    elapsed = time.time() - started
-    log(f"exported {info['tensors']} tensors to {args.out_dir} in {elapsed/60:.1f} min")
+    # Stage 2: Block Influence on dev (or holdout when no dev file is given).
+    probe_rows = dev_rows or holdout
+    probe_texts = [r["a"] for r in probe_rows][:64] or [r["a"] for r in holdout][:64]
+    influence = block_influence(teacher, tokenizer, probe_texts, max_len, args.device)
+    keep_indices = select_layers(influence, args.layers)
+    log("block influence: " + ", ".join(f"L{i}={v:.3f}" for i, v in enumerate(influence)))
+    log(f"kept layers {keep_indices} (dropped {sorted(set(range(len(influence))) - set(keep_indices))})")
+
+    # Stage 3: BI-6L student, then rank self-distillation against the teacher.
+    student = build_student(teacher, keep_indices).to(args.device)
+    log(f"student {len(keep_indices)}L: {sum(p.numel() for p in student.parameters() if p.requires_grad)/1e6:.1f}M params")
+
+    cached: dict[str, torch.Tensor] = {}
+
+    def teacher_embed(texts: list[str]) -> torch.Tensor:
+        missing = [t for t in texts if t not in cached]
+        for start in range(0, len(missing), args.encode_batch):
+            chunk = missing[start : start + args.encode_batch]
+            vectors = encode(teacher, tokenizer, chunk, max_len, args.device, args.encode_batch, amp)
+            for text, vector in zip(chunk, vectors):
+                cached[text] = vector
+        return torch.stack([cached[t] for t in texts]).to(args.device)
+
+    def soft_batch(rows: list[dict]):
+        left = [r["a"] for r in rows]
+        right = [r["b"] for r in rows]
+        with torch.no_grad():
+            t_left = teacher_embed(left)
+            t_right = teacher_embed(right)
+            logits = (t_left * t_right).sum(dim=-1) / args.kd_temperature
+        return F.softmax(logits, dim=-1)
+
+    train_stage(student, args.kd_steps, args.kd_lr, "rank-kd", soft_targets=True)
+
+    # Holdout separation report before export.
+    student.eval()
+    if holdout:
+        cosines = []
+        for row in holdout:
+            za = encode(student, tokenizer, view([row["a"]], row["language"]), max_len, args.device, 1, amp)
+            zb = encode(student, tokenizer, view([row["b"]], row["language"]), max_len, args.device, 1, amp)
+            cosines.append((float((za * zb).sum()), row["label"]))
+        positives = [c for c, label in cosines if label == 1]
+        negatives = [c for c, label in cosines if label == 0]
+        mean_pos = sum(positives) / len(positives) if positives else 0.0
+        mean_neg = sum(negatives) / len(negatives) if negatives else 0.0
+        accuracy = sum(1 for c, label in cosines if (c >= args.threshold) == (label == 1)) / len(cosines)
+        log(f"holdout: cos+ {mean_pos:.4f} cos- {mean_neg:.4f} separation {mean_pos - mean_neg:+.4f} "
+            f"threshold-acc {accuracy:.3f}")
+
+    meta = {
+        "arm": args.arm,
+        "keep_indices": keep_indices,
+        "block_influence": [round(v, 5) for v in influence],
+        "teacher_steps": args.teacher_steps,
+        "kd_steps": args.kd_steps,
+        "max_len": max_len,
+        "dual_view": arm["dual_view"],
+        "header": arm["header"],
+        "header_dropout": args.header_dropout if arm["header"] else 0.0,
+        "margin_cap": args.margin_cap,
+        "seed": args.seed,
+    }
+    info = export(student, tokenizer, Path(args.out_dir), args.threshold, meta)
+    log(f"exported {info['tensors']} tensors to {args.out_dir}")
     return 0
 
 

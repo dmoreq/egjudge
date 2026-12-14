@@ -1,0 +1,17 @@
+{
+  "rust": {
+    "threshold": 0.747,
+    "f1_duplicate": 1.0,
+    "f1_distinct": 1.0,
+    "balanced_f1": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "mcc": 1.0,
+    "tp": 52,
+    "fp": 0,
+    "tn": 52,
+    "fn": 0,
+    "n": 104,
+    "positives": 52
+  }
+}

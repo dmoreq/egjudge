@@ -90,6 +90,206 @@
       "roots": [
         "yarl"
       ]
+    },
+    {
+      "repo": "pallets/markupsafe",
+      "url": "https://github.com/pallets/markupsafe.git",
+      "commit": "4e111271b1494995708a9e878a10829b5e10c7ba",
+      "license": "BSD-3-Clause",
+      "dir": "markupsafe",
+      "roots": [
+        "src/markupsafe"
+      ]
+    },
+    {
+      "repo": "textualize/rich",
+      "url": "https://github.com/textualize/rich.git",
+      "commit": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
+      "license": "MIT",
+      "dir": "rich",
+      "roots": [
+        "rich"
+      ]
+    },
+    {
+      "repo": "tqdm/tqdm",
+      "url": "https://github.com/tqdm/tqdm.git",
+      "commit": "8005d67b25a25056464e7586b36955b6d9aca818",
+      "license": "MIT",
+      "dir": "tqdm",
+      "roots": [
+        "tqdm"
+      ]
+    },
+    {
+      "repo": "pytest-dev/pluggy",
+      "url": "https://github.com/pytest-dev/pluggy.git",
+      "commit": "7e2c0657f372c4e721e92fdeeb7a70be97fe5dd9",
+      "license": "MIT",
+      "dir": "pluggy",
+      "roots": [
+        "src/pluggy"
+      ]
+    },
+    {
+      "repo": "urllib3/urllib3",
+      "url": "https://github.com/urllib3/urllib3.git",
+      "commit": "90afd7d87cb348c16094cc24493971324be928a0",
+      "license": "MIT",
+      "dir": "urllib3",
+      "roots": [
+        "src/urllib3"
+      ]
+    },
+    {
+      "repo": "psf/cachecontrol",
+      "url": "https://github.com/psf/cachecontrol.git",
+      "commit": "f713a579a4ea60f3acdc9efaf4f0940a8ec53ca7",
+      "license": "Apache-2.0",
+      "dir": "cachecontrol",
+      "roots": [
+        "cachecontrol"
+      ]
+    },
+    {
+      "repo": "encode/starlette",
+      "url": "https://github.com/encode/starlette.git",
+      "commit": "3b1f01ec1e1900837158b08651377a41d25e9817",
+      "license": "BSD-3-Clause",
+      "dir": "starlette",
+      "roots": [
+        "starlette"
+      ]
+    },
+    {
+      "repo": "aio-libs/aiohttp",
+      "url": "https://github.com/aio-libs/aiohttp.git",
+      "commit": "81581145130127e95812271d75966ac4d9a804b1",
+      "license": "Apache-2.0",
+      "dir": "aiohttp",
+      "roots": [
+        "aiohttp"
+      ]
+    },
+    {
+      "repo": "aio-libs/frozenlist",
+      "url": "https://github.com/aio-libs/frozenlist.git",
+      "commit": "f08f33b8789432ca231612c06a900e44a92f8dde",
+      "license": "Apache-2.0",
+      "dir": "frozenlist",
+      "roots": [
+        "frozenlist"
+      ]
+    },
+    {
+      "repo": "aio-libs/propcache",
+      "url": "https://github.com/aio-libs/propcache.git",
+      "commit": "d74e9a409e07f2e7a5bfa950891a3e4259243617",
+      "license": "Apache-2.0",
+      "dir": "propcache",
+      "roots": [
+        "propcache"
+      ]
+    },
+    {
+      "repo": "pydantic/pydantic",
+      "url": "https://github.com/pydantic/pydantic.git",
+      "commit": "2047a53f85db5cbbec846dbfa45e66b675a512e3",
+      "license": "MIT",
+      "dir": "pydantic",
+      "roots": [
+        "pydantic"
+      ]
+    },
+    {
+      "repo": "marshmallow-code/marshmallow",
+      "url": "https://github.com/marshmallow-code/marshmallow.git",
+      "commit": "6467453a50008eb489713c61875ba6645646b305",
+      "license": "MIT",
+      "dir": "marshmallow",
+      "roots": [
+        "src/marshmallow"
+      ]
+    },
+    {
+      "repo": "theskumar/python-dotenv",
+      "url": "https://github.com/theskumar/python-dotenv.git",
+      "commit": "4fbc6ff07215367ece731006855e732d1405992c",
+      "license": "BSD-3-Clause",
+      "dir": "dotenv",
+      "roots": [
+        "src/dotenv"
+      ]
+    },
+    {
+      "repo": "jmespath/jmespath.py",
+      "url": "https://github.com/jmespath/jmespath.py.git",
+      "commit": "2812594e69d43098ef60f81f4efc404c071b0418",
+      "license": "MIT",
+      "dir": "jmespath",
+      "roots": [
+        "jmespath"
+      ]
+    },
+    {
+      "repo": "tox-dev/filelock",
+      "url": "https://github.com/tox-dev/filelock.git",
+      "commit": "e0146e84f56c0002a273f22d4b7224da89e065ef",
+      "license": "MIT",
+      "dir": "filelock",
+      "roots": [
+        "src/filelock"
+      ]
+    },
+    {
+      "repo": "tox-dev/platformdirs",
+      "url": "https://github.com/tox-dev/platformdirs.git",
+      "commit": "811d5f5f3e0c8c9e546d03ad7dbde568612f1dd2",
+      "license": "MIT",
+      "dir": "platformdirs",
+      "roots": [
+        "src/platformdirs"
+      ]
+    },
+    {
+      "repo": "pypa/packaging",
+      "url": "https://github.com/pypa/packaging.git",
+      "commit": "a1527f8bed98d3faa41a83048564d02e56d20a76",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "dir": "packaging",
+      "roots": [
+        "src/packaging"
+      ]
+    },
+    {
+      "repo": "pypa/pyproject-hooks",
+      "url": "https://github.com/pypa/pyproject-hooks.git",
+      "commit": "184c9f56a87ede1276a5b33f5024204adb792cd2",
+      "license": "MIT",
+      "dir": "pyproject_hooks",
+      "roots": [
+        "src/pyproject_hooks"
+      ]
+    },
+    {
+      "repo": "pallets/quart",
+      "url": "https://github.com/pallets/quart.git",
+      "commit": "29d339c87f9efd1ba5268666e2404530fe078911",
+      "license": "MIT",
+      "dir": "quart",
+      "roots": [
+        "src/quart"
+      ]
+    },
+    {
+      "repo": "python-humanize/humanize",
+      "url": "https://github.com/python-humanize/humanize.git",
+      "commit": "14c36545fde4ae3798ea1a54010d14672e149f4c",
+      "license": "MIT",
+      "dir": "humanize",
+      "roots": [
+        "src/humanize"
+      ]
     }
   ],
   "rust": []

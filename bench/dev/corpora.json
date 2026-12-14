@@ -94,6 +94,57 @@
       "roots": [
         "src"
       ]
+    },
+    {
+      "repo": "dtolnay/anyhow",
+      "url": "https://github.com/dtolnay/anyhow.git",
+      "commit": "d31ea48146d747359f550c4df79914b9c75aeefe",
+      "license": "MIT OR Apache-2.0",
+      "dir": "anyhow",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "dtolnay/thiserror",
+      "url": "https://github.com/dtolnay/thiserror.git",
+      "commit": "aa7e8161d55acd7792f4e3d1d9b1b3052134dfaf",
+      "license": "MIT OR Apache-2.0",
+      "dir": "thiserror",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "BurntSushi/memchr",
+      "url": "https://github.com/BurntSushi/memchr.git",
+      "commit": "9a179612d1a534ccd33546b9b21b44cc4ab3dfa6",
+      "license": "MIT OR Unlicense",
+      "dir": "memchr",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "rust-lang/hashbrown",
+      "url": "https://github.com/rust-lang/hashbrown.git",
+      "commit": "b904f429334da7da91aa10e3cabf43889e3cfc11",
+      "license": "MIT OR Apache-2.0",
+      "dir": "hashbrown",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "tokio-rs/tracing",
+      "url": "https://github.com/tokio-rs/tracing.git",
+      "commit": "501518429e224776e5b1d93f00f857d2ffd581a4",
+      "license": "MIT",
+      "dir": "tracing",
+      "roots": [
+        "tracing-core/src",
+        "tracing/src"
+      ]
     }
   ]
 }

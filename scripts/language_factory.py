@@ -103,13 +103,26 @@ def header_tokens(text: str, language: str) -> list[str]:
     return tokens[:MAX_HEADER_TOKENS]
 
 
+def header_prefix(text: str, language: str, keep: float = 0.5, seed: int = 7) -> str:
+    """Serve-time prefix for the Opt-3 arm.
+
+    The dropout is *snippet level*, not token level: `keep` of snippets get the
+    whole header and the rest get none. Dropping single header tokens produced
+    prefixes no serving path can ever emit, so the model learned a distribution
+    it would never see.
+    """
+    rng = random.Random(hashlib.sha256(f"{seed}:{hashlib.sha256(text.encode()).hexdigest()[:32]}".encode()).hexdigest())
+    if rng.random() >= keep:
+        return text
+    header = " ".join(header_tokens(text, language))
+    return f"{header}\n{text}" if header else text
+
+
 def code_header(text: str, language: str, keep: float = 1.0, seed: int = 7) -> str:
-    """Prefix header prepended to a snippet. `keep < 1` drops header parts."""
-    tokens = header_tokens(text, language)
-    if keep < 1.0:
-        rng = random.Random(hashlib.sha256(f"{seed}:{text[:64]}".encode()).hexdigest())
-        tokens = [token for token in tokens if rng.random() < keep]
-    return " ".join(tokens)
+    """Kept for callers that want a bare header; `keep` no longer thins tokens."""
+    if keep < 1.0 and header_prefix(text, language, keep, seed) == text:
+        return ""
+    return " ".join(header_tokens(text, language))
 
 
 def cmd_pairs(args) -> int:
@@ -160,6 +173,20 @@ def cmd_header(args) -> int:
     return 0 if out["within_max"] else 1
 
 
+def cmd_mine(args) -> int:
+    cmd = [
+        sys.executable, str(BENCH_SCRIPTS / "mine_ast_pairs.py"),
+        "--corpora", args.corpora,
+        "--corpus-root", args.corpus_root,
+        "--out", args.out,
+        "--language", args.language,
+        "--neg-ratio", str(args.neg_ratio),
+        "--limit-per-source", str(args.limit_per_source),
+    ]
+    print(" ".join(cmd))
+    return subprocess.run(cmd, check=False).returncode
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
@@ -177,6 +204,15 @@ def main() -> int:
     audit.add_argument("--frozen", default=str(REPO / "bench" / "datasets"))
     audit.add_argument("--out", default=str(REPO / ".tmp" / "factory" / "leakage.json"))
     audit.set_defaults(func=cmd_audit)
+
+    mine = sub.add_parser("mine", help="mine AST-transform positives and hard negatives")
+    mine.add_argument("--corpora", required=True)
+    mine.add_argument("--corpus-root", default=str(REPO / "bench" / ".corpus"))
+    mine.add_argument("--out", required=True)
+    mine.add_argument("--language", default="python")
+    mine.add_argument("--neg-ratio", type=float, default=1.0)
+    mine.add_argument("--limit-per-source", type=int, default=4)
+    mine.set_defaults(func=cmd_mine)
 
     header = sub.add_parser("header", help="emit Opt-3 metadata headers")
     header.add_argument("--dataset", required=True)
