@@ -145,6 +145,7 @@ src/
   model/attention.rs Exact chunked sliding-window SDPA on Metal (`O(seq * radius)`)
   model/encoder.rs   ModernBERT forward: embeddings, fused RoPE, split GeGLU, global + sliding attention
   model/norm.rs      fused layer norm for bias-free checkpoints
+  model/rope.rs      RoPE tables and the grow-to-`max_len` cache
   model/mod.rs       checkpoint loader, INT8 dequant, lazy INT8 embeddings, forward, pooling
   tokenizer.rs       BPE tokenizer wrapper, BERT-style encode
   bi_encoder.rs      pooled embedding, cosine similarity, syntax penalty
@@ -161,6 +162,9 @@ docs/
   reports/           consolidated model engineering playbook
 tests/
   cli.rs             exit codes and command surface
+  serve.rs           serve protocol: exit codes, warmup, LRU bound, UTF-8 lines
+  tokenizer.rs       loader contract: CLI length budget, capped config reads
+  e2e_synthetic.rs   synthetic F16 + INT8 checkpoints driven through the binary
   scripts/           allowlist, write-path, and hygiene checks
 ```
 
