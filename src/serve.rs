@@ -4,7 +4,8 @@
 //!
 //! Protocol: one NDJSON request per stdin line (`{"text_a": "...",
 //! "text_b": "..."}` or `{"text": "..."}`), one NDJSON verdict line per
-//! request on stdout, flushed immediately. An optional `"language"` field picks
+//! request on stdout, flushed immediately. `--max-loaded` bounds the checkpoint cache and
+//! `--warmup` preloads the served language before the first line. An optional `"language"` field picks
 //! the checkpoint for that line; omitted, the CLI language or the registry
 //! default is used. EOF ends the session with exit 0. A malformed line answers
 //! with a `decision: "error"` verdict and keeps the session alive — one bad
@@ -78,18 +79,40 @@ pub fn parse_request(line: &str) -> Result<ServeRequest> {
 struct Encoders {
     registry: Registry,
     options: ServeOptions,
-    max_loaded: usize,
     device: Option<DeviceChoice>,
     loaded: HashMap<String, BiEncoder>,
+    lru: Lru,
+}
+
+/// Key bookkeeping for the encoder cache, split out so the eviction bound is testable without a
+/// checkpoint. `load` happens before eviction, so peak residency is `max + 1`; that keeps a warm
+/// encoder alive when a replacement load fails.
+struct Lru {
+    max: usize,
     order: VecDeque<String>,
 }
 
-impl Encoders {
-    fn touch(&mut self, name: &str) {
-        self.order.retain(|k| k != name);
-        self.order.push_back(name.to_string());
+impl Lru {
+    fn new(max: usize) -> Self {
+        Self {
+            max,
+            order: VecDeque::new(),
+        }
     }
 
+    /// Mark `name` as most recently used and return the key to evict, if the bound overflowed.
+    fn touch(&mut self, name: &str) -> Option<String> {
+        self.order.retain(|key| key != name);
+        self.order.push_back(name.to_string());
+        if self.order.len() > self.max {
+            self.order.pop_front()
+        } else {
+            None
+        }
+    }
+}
+
+impl Encoders {
     fn get(&mut self, requested: Option<&str>) -> Result<(String, &mut BiEncoder)> {
         let language = self.registry.resolve(requested)?;
         let name = language.name.to_string();
@@ -109,14 +132,11 @@ impl Encoders {
                 threshold,
                 max_len,
             )?;
-            if self.loaded.len() >= self.max_loaded {
-                if let Some(evict) = self.order.pop_front() {
-                    self.loaded.remove(&evict);
-                }
-            }
             self.loaded.insert(name.clone(), encoder);
         }
-        self.touch(&name);
+        if let Some(evict) = self.lru.touch(&name) {
+            self.loaded.remove(&evict);
+        }
         let encoder = self.loaded.get_mut(&name).expect("just inserted");
         Ok((name, encoder))
     }
@@ -128,15 +148,14 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
     if options.max_loaded == 0 {
         return Err(Error::Input("--max-loaded must be at least 1".into()));
     }
-    let max_loaded = options.max_loaded;
     let warmup = options.warmup;
+    let lru = Lru::new(options.max_loaded);
     let mut encoders = Encoders {
         registry,
         options,
-        max_loaded,
         device: None,
         loaded: HashMap::new(),
-        order: VecDeque::new(),
+        lru,
     };
     if warmup {
         // Cold Metal kernel compilation costs ~9 s on the first forward pass. Do it before the
@@ -273,6 +292,26 @@ mod tests {
     }
 
     #[test]
+    fn lru_evicts_the_least_recently_used_key() {
+        let mut lru = Lru::new(2);
+        assert_eq!(lru.touch("python"), None);
+        assert_eq!(lru.touch("rust"), None);
+        assert_eq!(lru.touch("python"), None, "a hit must not evict");
+        assert_eq!(lru.touch("go"), Some("rust".to_string()));
+        assert_eq!(lru.order.len(), 2);
+    }
+
+    #[test]
+    fn lru_with_bound_one_never_keeps_two_keys() {
+        let mut lru = Lru::new(1);
+        assert_eq!(lru.touch("python"), None);
+        assert_eq!(lru.touch("rust"), Some("python".to_string()));
+        assert_eq!(lru.touch("python"), Some("rust".to_string()));
+        assert_eq!(lru.order.len(), 1);
+        assert_eq!(lru.order.front().map(String::as_str), Some("python"));
+    }
+
+    #[test]
     fn malformed_json_is_rejected_before_encoder_load() {
         let mut encoders = Encoders {
             registry: Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
@@ -285,10 +324,9 @@ mod tests {
                 max_loaded: 2,
                 warmup: false,
             },
-            max_loaded: 2,
+            lru: Lru::new(2),
             device: None,
             loaded: HashMap::new(),
-            order: VecDeque::new(),
         };
         let out = dispatch_line(&mut encoders, "not-json").unwrap();
         assert!(out.contains("\"decision\":\"error\""), "{out}");

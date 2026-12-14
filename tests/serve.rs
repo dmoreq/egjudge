@@ -48,6 +48,11 @@ fn serve_rejects_zero_max_loaded() {
         .output()
         .expect("run");
     assert_eq!(output.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("--max-loaded"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]

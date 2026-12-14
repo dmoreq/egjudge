@@ -80,7 +80,11 @@ line until stdin closes:
 - `{"text": "..."}` for embeddings
 - `"language": "python"` optional on either shape; omitted, the CLI language applies
 
-Each request line is capped at 256 KiB. A malformed or over-cap line answers
+`--max-loaded <N>` bounds the checkpoint cache (default `2`, least recently used is evicted;
+`0` is rejected). `--warmup` preloads the served language and runs one forward pass before the
+first request, so the first caller does not pay cold Metal compilation.
+
+Each request line is capped at 256 KiB. A malformed, non-UTF-8, or over-cap line answers
 `{"decision":"error","error":...}` and keeps the session alive — one bad request never kills the
 pipe for the callers behind it. This is the transport `eg mcp` uses for its coprocess session.
 

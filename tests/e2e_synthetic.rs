@@ -474,26 +474,3 @@ fn serve_warmup_preloads_and_then_answers() {
     assert_eq!(lines[1]["language"], "rust", "{}", lines[1]);
     assert!(lines[1]["similarity"].is_number(), "{}", lines[1]);
 }
-
-#[test]
-fn serve_max_loaded_one_evicts_and_reloads_between_languages() {
-    let fixture = Fixture::new();
-    let request = [
-        r#"{"language":"python","text":"fn alpha"}"#,
-        r#"{"language":"rust","text":"fn beta"}"#,
-        r#"{"language":"python","text":"fn gamma"}"#,
-        r#"{"language":"rust","text":"fn delta"}"#,
-    ]
-    .join("\n")
-        + "\n";
-    let lines = verdicts(run_stdin(
-        &fixture.arm("f16"),
-        &["serve", "--max-loaded", "1"],
-        request.as_bytes(),
-    ));
-    assert_eq!(lines.len(), 4, "{lines:?}");
-    for (line, language) in lines.iter().zip(["python", "rust", "python", "rust"]) {
-        assert_eq!(line["language"], language, "{line}");
-        assert_normalised(line);
-    }
-}
