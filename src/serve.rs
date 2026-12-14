@@ -26,7 +26,6 @@ use crate::run::{resolve_max_len, resolve_threshold, ServeOptions};
 /// Upper bound on one request line. Lines beyond it answer `error` instead of
 /// growing memory without bound.
 const MAX_LINE_BYTES: usize = 256 * 1024;
-const MAX_LOADED_ENCODERS: usize = 2;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
@@ -79,6 +78,7 @@ pub fn parse_request(line: &str) -> Result<ServeRequest> {
 struct Encoders {
     registry: Registry,
     options: ServeOptions,
+    max_loaded: usize,
     device: Option<DeviceChoice>,
     loaded: HashMap<String, BiEncoder>,
     order: VecDeque<String>,
@@ -109,7 +109,7 @@ impl Encoders {
                 threshold,
                 max_len,
             )?;
-            if self.loaded.len() >= MAX_LOADED_ENCODERS {
+            if self.loaded.len() >= self.max_loaded {
                 if let Some(evict) = self.order.pop_front() {
                     self.loaded.remove(&evict);
                 }
@@ -125,13 +125,26 @@ impl Encoders {
 /// Run the serve loop. Returns when stdin closes or a fatal I/O error occurs;
 /// per-request failures answer as error verdicts and never break the session.
 pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
+    if options.max_loaded == 0 {
+        return Err(Error::Input("--max-loaded must be at least 1".into()));
+    }
+    let max_loaded = options.max_loaded;
+    let warmup = options.warmup;
     let mut encoders = Encoders {
         registry,
         options,
+        max_loaded,
         device: None,
         loaded: HashMap::new(),
         order: VecDeque::new(),
     };
+    if warmup {
+        // Cold Metal kernel compilation costs ~9 s on the first forward pass. Do it before the
+        // first request arrives so that latency lands in startup, not in a caller's timeout.
+        let language = encoders.options.language.clone();
+        let (_, encoder) = encoders.get(language.as_deref())?;
+        encoder.embed_verdict("warmup", None)?;
+    }
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
     let stdout = std::io::stdout();
@@ -147,8 +160,12 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
                 "request line exceeds the {MAX_LINE_BYTES}-byte cap"
             )))?
         } else {
-            let line = String::from_utf8_lossy(&raw);
-            dispatch_line(&mut encoders, line.trim())?
+            match std::str::from_utf8(&raw) {
+                Ok(line) => dispatch_line(&mut encoders, line.trim())?,
+                Err(err) => serde_json::to_string(&error_verdict(&format!(
+                    "request line is not valid UTF-8: {err}"
+                )))?,
+            }
         };
         writeln!(out, "{verdict}")?;
         out.flush()?;
@@ -265,7 +282,10 @@ mod tests {
                 dtype: candle_core::DType::F32,
                 recipe_threshold: None,
                 max_len: None,
+                max_loaded: 2,
+                warmup: false,
             },
+            max_loaded: 2,
             device: None,
             loaded: HashMap::new(),
             order: VecDeque::new(),

@@ -90,7 +90,7 @@ fn command_max_len(command: &Command) -> Option<usize> {
     match command {
         Command::Similarity { max_len, .. }
         | Command::Embed { max_len, .. }
-        | Command::Serve { max_len } => *max_len,
+        | Command::Serve { max_len, .. } => *max_len,
         Command::Languages | Command::DeviceInfo => None,
     }
 }
@@ -106,7 +106,9 @@ fn dispatch(
         Command::Languages => unreachable!("languages short-circuits before model resolution"),
         Command::Similarity { .. } => similarity_command(cfg, &cli.command),
         Command::Embed { .. } => embed_command(cfg, &cli.command),
-        Command::Serve { .. } => crate::serve::run(
+        Command::Serve {
+            max_loaded, warmup, ..
+        } => crate::serve::run(
             registry.clone(),
             ServeOptions {
                 language: cli.language.clone(),
@@ -114,6 +116,8 @@ fn dispatch(
                 dtype: cfg.dtype,
                 recipe_threshold: cfg.recipe_threshold,
                 max_len: cli_max_len,
+                max_loaded: *max_loaded,
+                warmup: *warmup,
             },
         ),
     }
@@ -126,6 +130,10 @@ pub struct ServeOptions {
     pub dtype: candle_core::DType,
     pub recipe_threshold: Option<f32>,
     pub max_len: Option<usize>,
+    /// Simultaneously loaded checkpoints; older entries are evicted first.
+    pub max_loaded: usize,
+    /// Preload the served language and run one forward pass before reading stdin.
+    pub warmup: bool,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
