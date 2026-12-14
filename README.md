@@ -16,6 +16,12 @@ Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize_
 
 `owl-int4` (12 layers, 4 languages) stays on the Hub as a superseded release.
 
+## Documentation
+
+- **Python model report & Hub card**: [docs/models/python-6l.md](docs/models/python-6l.md)
+- **Rust model report & Hub card**: [docs/models/rust-6l.md](docs/models/rust-6l.md)
+- **Consolidated model engineering playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
+
 ## Languages
 
 One checkpoint per source language. The model root holds `index.json`:
@@ -150,6 +156,9 @@ src/
 scripts/
   quantize_owl.py    FP16 / INT8 checkpoint quantiser
   publish_model.sh   upload a checkpoint to the Hub
+docs/
+  models/            per-language model reports & Hugging Face cards (python-6l.md, rust-6l.md)
+  reports/           consolidated model engineering playbook
 tests/
   cli.rs             exit codes and command surface
   scripts/           allowlist, write-path, and hygiene checks
@@ -157,8 +166,7 @@ tests/
 
 ## Limits
 
-- The bi-encoder loses single-token differences: near-miss F1 is 0.71 against 0.96 for real clones.
-  `engram`'s deterministic detectors and its code graph resolve most of that band.
-- The first Metal call compiles kernels: a cold `similarity` takes ~9 s, warm calls ~40 ms.
+- Pooled bi-encoder embeddings lose single-token operator/literal differences (`s2_rust_mutants` AUC `0.6573` on `rust-6l`; `Python S4` AUC `0.3738` on `python-6l`). `engram`'s deterministic detectors and code graph resolve that band.
+- The first Metal call compiles kernels: a cold `similarity` takes ~9 s; warm calls take ~9.6 ms for Python (`max_len=512`) and ~41.4 ms for Rust (`max_len=2048`).
 - Batch size is one; the encoder skips padding masks.
 - INT8 shrinks both disk and embedding RAM: `tok_embeddings` stays INT8 on device and dequantises only the looked-up tokens per forward pass; transformer weights unpack to `--dtype` (`f16` by default; pass `--dtype f32` for reference numerics).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Upload the shipping checkpoint to the Hugging Face Hub.
 #
-# Fails fast on three conditions before transferring 85 MB:
+# Fails fast on three conditions before transferring checkpoint weights:
 #   1. no valid token (run `hf auth login --force` or export HF_TOKEN),
 #   2. a target namespace the token cannot write to,
 #   3. a missing local checkpoint.
@@ -15,7 +15,7 @@ if [ ! -f "$CHECKPOINT/model.safetensors" ]; then
   exit 1
 fi
 if [ ! -f "$CARD" ]; then
-  echo "no MODEL_CARD.md at $CARD" >&2
+  echo "no model card at $CARD" >&2
   exit 1
 fi
 
