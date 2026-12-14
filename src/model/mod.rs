@@ -234,6 +234,12 @@ fn load_tensors(
 /// Signed INT8 per-row dequantisation on device into `dtype`.
 fn unpack_int8(quantised: &Tensor, scale: &Tensor, dtype: DType) -> Result<Tensor> {
     let rows = quantised.dim(0)?;
+    let scales = scale.elem_count();
+    if scales != rows {
+        return Err(Error::Model(format!(
+            "int8 weight: expected {rows} row scales, got {scales}"
+        )));
+    }
     let scale = scale.to_dtype(dtype)?.reshape((rows, 1))?;
     Ok(dequant_u8_rows(quantised, &scale)?)
 }
@@ -357,6 +363,18 @@ mod tests {
             .to_scalar::<f32>()
             .unwrap();
         assert!(max < 1e-5, "max |delta| {max}");
+    }
+
+    #[test]
+    fn q8_with_the_wrong_scale_count_names_both_sides() {
+        let device = Device::Cpu;
+        let q = Tensor::zeros((4, 2), DType::U8, &device).unwrap();
+        let s = Tensor::ones(3, DType::F32, &device).unwrap();
+        let err = unpack_int8(&q, &s, DType::F32).expect_err("mismatched scale count must fail");
+        assert!(
+            err.to_string().contains("expected 4 row scales, got 3"),
+            "{err}"
+        );
     }
 
     #[test]
