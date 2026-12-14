@@ -199,6 +199,9 @@ fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<(
 
 fn device_info(cfg: &LoadConfig) -> Result<()> {
     let choice = crate::device::DeviceChoice::select(cfg.preference)?;
+    // `--recipe` must stay visible even when `index.json` also carries a per-language threshold,
+    // which wins the precedence chain. Report both so callers can see what was overridden.
+    let effective = resolve_threshold(None, cfg.threshold, cfg.recipe_threshold);
     println!(
         "{}",
         json!({
@@ -206,7 +209,8 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
             "language": cfg.language.name,
             "model": cfg.language.dir.display().to_string(),
             "checkpoint": cfg.language.checkpoint,
-            "recipe_threshold": cfg.threshold,
+            "recipe_threshold": cfg.threshold.or(cfg.recipe_threshold),
+            "effective_threshold": effective,
             "max_len": cfg.max_len,
         })
     );

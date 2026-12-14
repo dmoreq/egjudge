@@ -383,3 +383,34 @@ fn registry_rejects_traversal_backslash_absolute_and_symlink_escape() {
 
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn device_info_surfaces_recipe_threshold() {
+    let dir = std::env::temp_dir().join(format!("eg-judge-recipe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let recipe = dir.join("recipe.json");
+    std::fs::write(&recipe, r#"{"threshold":0.61}"#).unwrap();
+    let output = Command::new(binary())
+        .args([
+            "device-info",
+            "--model",
+            "/nonexistent/eg-judge-model",
+            "--recipe",
+        ])
+        .arg(&recipe)
+        .output()
+        .expect("run");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    let val: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    for key in ["recipe_threshold", "effective_threshold"] {
+        let got = val[key].as_f64().unwrap_or_else(|| panic!("{key}: {text}"));
+        assert!((got - 0.61).abs() < 1e-6, "{key}: {text}");
+    }
+}
