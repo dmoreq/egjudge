@@ -141,6 +141,6 @@ Pooled bi-encoder vectors compress away single-operator or single-literal differ
 2. **Frozen balanced eval suite**: Construct `s1_balanced` (match length distributions so length-only AUC ≈ `0.50`), `s2_mutants`, and `s4_control`.
 3. **Token-length audit**: Measure p50/p90/max BPE token length; set training `--max-len` to cover >= 75% and serving `max_len` in `index.json` to cover >= 99% (`512` for Python, `2048` for Rust).
 4. **Teacher + BI-6L distillation**: Fine-tune 10L MIT init (`ettin-encoder-32m`), compute Block Influence to select 6 layers, and run 1,200-step rank self-distillation.
-5. **Export & INT8 quantise**: Strip `"truncation"` from `tokenizer.json`, verify PyTorch-vs-Rust F16 parity (`max |delta| <= 2e-3`), and quantise via `scripts/quantize_owl.py --formats int8`.
+5. **Export & INT8 quantise**: Strip `"truncation"` from `tokenizer.json`, verify PyTorch-vs-Rust F16 parity (`max |delta| <= 2e-3`), and quantise via `scripts/quantize.py --formats int8 --verify`.
 6. **Calibrate threshold**: Fit threshold on dev split under `P1` (`cosine * syntax_factor`), record in `recipe.json` and `index.json`.
 7. **Publish & document**: Add `docs/models/<lang>-6l.md`, publish via `scripts/publish_model.sh`, and run all 6 gates in `AGENTS.md` §4.

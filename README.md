@@ -7,7 +7,7 @@ no daemon, and no Python at runtime. One JSON line per call.
 
 ## Shipping artifacts
 
-Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize_owl.py`):
+Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize.py`):
 
 | Language | Checkpoint | Hub repository | Disk | `s1` AUC (F1) | p50 (Metal) | Peak RSS | Default `max_len` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -154,7 +154,7 @@ src/
   serve.rs           persistent stdio request/verdict loop
   run.rs, cli.rs     subcommands, stdin/file inputs, exit codes
 scripts/
-  quantize_owl.py    FP16 / INT8 checkpoint quantiser
+  quantize.py        FP16 / INT8 checkpoint quantiser with --verify
   publish_model.sh   upload a checkpoint to the Hub
 docs/
   models/            per-language model reports & Hugging Face cards (python-6l.md, rust-6l.md)

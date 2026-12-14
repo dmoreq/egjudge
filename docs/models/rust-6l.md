@@ -17,7 +17,7 @@ model-index:
 
 Offline-first 6-layer ModernBERT bi-encoder for Rust duplicate detection and semantic embedding. Runs locally through [`engram-judge`](https://github.com/dmoreq/engram-judge) with zero network access, zero Python at runtime, and zero background daemons.
 
-Distilled from `engram/rust-10l` (`R2-v3`, `jhu-clsp/ettin-encoder-32m` MIT init, `data-v3` `18,272` triples) onto a Block-Influence-selected 6-layer body (`[0, 1, 6, 7, 8, 9]`), then quantised to per-row INT8 (`scripts/quantize_owl.py`).
+Distilled from `engram/rust-10l` (`R2-v3`, `jhu-clsp/ettin-encoder-32m` MIT init, `data-v3` `18,272` triples) onto a Block-Influence-selected 6-layer body (`[0, 1, 6, 7, 8, 9]`), then quantised to per-row INT8 (`scripts/quantize.py`).
 
 ## Model Details
 
