@@ -7,7 +7,7 @@ All notable changes to `engram-judge` are documented here. Format follows
 
 ### Fixed
 - Tokenizer (`src/tokenizer.rs`): clear any `truncation`/`padding` block baked into `tokenizer.json` so `--max-len` is the only length authority (a shipped `max_length: 1024` had silently cost `0.06` Rust S1 AUC), and read `tokenizer_config.json` through the symlink-safe 256 KiB-capped reader so a broken checkpoint fails loudly instead of falling back to `encoder/config.json` ids.
-- `device-info` (`src/run.rs`): report the effective threshold separately (`effective_threshold`) instead of printing the registry threshold under `recipe_threshold` alone, and round both keys to the 4 decimals the `languages` output already uses.
+- `device-info` (`src/run.rs`): add `effective_threshold` (the value the encoder receives when no `--threshold` override is given) beside the existing `recipe_threshold` (registry threshold, else recipe), and round both keys to the 4 decimals the `languages` output already uses. A bare checkpoint with `--recipe` now reports the recipe number where v1.1.4 reported `null`; consumers outside this repository must not read a non-null `recipe_threshold` as an applied decision threshold.
 - Model loader (`src/model/mod.rs`): validate the INT8 `tok_embeddings` `q8`/`scale` dimensions at load and fail with expected vs actual shape instead of reading the wrong row later.
 
 ### Added

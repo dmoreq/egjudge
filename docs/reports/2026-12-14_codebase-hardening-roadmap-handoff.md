@@ -296,10 +296,10 @@ Baseline `13615c7` (v1.1.4) -> release candidate `93205d0` (v1.1.5). Queue `WP-0
 | `WP-02` | `17c9ac2`, `d589411` | `device-info` reports `recipe_threshold` (registry-or-recipe) plus `effective_threshold`, both rounded to 4 decimals via `languages::round_threshold`; Open Decision #1 option (a) | `--test cli device_info` -> 2 passed; parent commit prints `recipe_threshold: null` |
 | `WP-03` | `fe5fa55`, `9f812a2` | INT8 `q8`/`scale` dims validated at load with expected vs actual shape; tests folded into `model::tests` | `cargo test --locked model::tests` -> 10 passed; guard removed -> 2 failed |
 | `WP-04` | `bbbe6db`, `8bbe6a5` | RoPE moved verbatim to `src/model/rope.rs`; module stays private (`mod rope;`) | `encoder.rs` `499` -> `377` LOC, `rope.rs` `131`; `cargo test --locked model::` -> 16 passed, no test logic changed |
-| `WP-05` | `239566f` | `tests/e2e_synthetic.rs` (456 LOC): deterministic F16 + per-row INT8 checkpoints, `similarity`/`embed`/`serve` end-to-end | `cargo test --locked --test e2e_synthetic` -> 4 passed |
+| `WP-05` | `239566f`, `b5c370d` | `tests/e2e_synthetic.rs` (456 LOC at commit, 488 after the serve cases): deterministic F16 + per-row INT8 checkpoints, `similarity`/`embed`/`serve` end-to-end | `cargo test --locked --test e2e_synthetic` -> 5 passed |
 | `WP-06` | not committed | **Rejected by the benchmark gate.** | 252 pairs, Metal, `--max-len 2048`: similarities bit-identical (`max \\|delta\\| = 0.0`), but p50 `66.6 -> 69.5` ms and p95 `107.2 -> 113.0` ms. Dropping only the per-block `contiguous()` was neutral (`66.5` vs `66.5` ms) with no gain, so `src/model/attention.rs` ships unchanged. |
-| `WP-07` | `9c0c66e`, `080e045` | `serve --max-loaded` (default 2, `0` -> exit 1), `--warmup`, strict UTF-8 lines; serve tests split into `tests/serve.rs` to stay under the 500-LOC cap | `--test serve` -> 4 passed, `--test e2e_synthetic` -> 6 passed; reverting `src/{cli,run,serve}.rs` -> 3 serve tests failed |
-| `WP-08` | `62ca373` | `scripts/quantize.py` (renamed), `.models/owl` default dropped, `GROUP` documented, `--verify` round-trip report with a `0.99` cosine floor | `python3 -m py_compile scripts/quantize.py` PASS; torch is absent locally, so `--verify` was not executed against a real checkpoint |
+| `WP-07` | `9c0c66e`, `080e045`, `59f2a70` | `serve --max-loaded` (default 2, `0` -> exit 1), `--warmup`, strict UTF-8 lines; serve tests split into `tests/serve.rs` to stay under the 500-LOC cap | `--test serve` -> 4 passed, `--test e2e_synthetic` -> 5 passed, `src/serve.rs` LRU unit tests -> 2 passed; reverting `src/{cli,run,serve}.rs` -> 3 serve tests failed |
+| `WP-08` | `62ca373`, `345baa4` | `scripts/quantize.py` (renamed), `.models/owl` default dropped, `GROUP` documented, `--verify` round-trip in the runtime dtype with `0.99` cosine and `0.05` relative floors | `python3 -m py_compile scripts/quantize.py` PASS; torch is absent locally, so `--verify` was not executed against a real checkpoint |
 | release | `93205d0` | `1.1.5` version bump, `CHANGELOG` `[1.1.5]`, `AGENTS.md`/`README` layout rows | see gates below |
 
 ### 9.1 Final gate suite
@@ -307,7 +307,7 @@ Baseline `13615c7` (v1.1.4) -> release candidate `93205d0` (v1.1.5). Queue `WP-0
 ```text
 cargo fmt --all -- --check                      PASS
 cargo clippy --all-targets -- -D warnings       PASS
-cargo test --locked                             47 lib + 18 cli + 6 e2e + 4 serve + 5 tokenizer = 80 passed, 0 failed
+cargo test --locked                             49 lib + 18 cli + 5 e2e + 4 serve + 5 tokenizer = 81 passed, 0 failed
 bash tests/scripts/allowlist_check.sh Cargo.lock PASS
 bash tests/scripts/write_path_check.sh          PASS
 bash tests/scripts/hygiene_check.sh             PASS
@@ -320,3 +320,27 @@ Observed exit codes on the release binary: `0` (ok), `1` (malformed input and `s
 1. **`WP-01`/`WP-02` test location.** `tests/scripts/write_path_check.sh` scans every `src/**/*.rs` line for filesystem-write primitives without a `cfg(test)` exemption, so temp-fixture tests cannot live in `src/`. `WP-01` tests ship in `tests/tokenizer.rs` (public API only).
 2. **Peer-review cadence.** Reviews were dispatched per package on the committed diff; independent file sets were reviewed in parallel instead of strictly serializing, and every Critical/Important finding was resolved before the release commit (`758b6fc`, `d589411`, `9f812a2`, `8bbe6a5`). `WP-06` review was replaced by its own benchmark gate.
 3. **`WP-05` file size.** The synthetic suite is `456` LOC in one file, so `tests/cli.rs` stayed at `430` and serve cases moved to `tests/serve.rs`.
+
+### 9.3 Peer-review verdicts
+
+| Package | Reviewer lens | Verdict | Resolution |
+| :--- | :--- | :--- | :--- |
+| Pre-existing docs | - | n/a | Committed as `d9935ae` before any code change |
+| `WP-01` | Security & inference correctness | REQUEST CHANGES -> **APPROVE** | Important (`padding` clear unverified) fixed in `758b6fc`; broken-symlink and `Error::Model` assertions added |
+| `WP-02` | CLI contract | REQUEST CHANGES -> **APPROVE** | Registry-precedence test and 4-decimal rounding added in `d589411`; misleading comment fixed in `3f58e46` |
+| `WP-03` | Systems / model loader | **APPROVE** | Advisory minors folded into `9f812a2` |
+| `WP-04` | Code simplification / Rust module | REQUEST CHANGES -> **APPROVE** | `pub mod rope` narrowed to `mod rope` in `8bbe6a5`; no missing comment existed |
+| `WP-05` | Verification / testing | **APPROVE** | Minor discrimination gaps closed in `b5c370d` |
+| `WP-06` | Systems / Rust-Metal | replaced by its benchmark gate | Rejected: similarity-identical, latency regressed |
+| `WP-07` | CLI / protocol security | REQUEST CHANGES -> fixed | Important (non-discriminating eviction test) closed by extracting `serve::Lru` and unit-testing the bound in `59f2a70` |
+| `WP-08` | Python tooling | REQUEST CHANGES -> fixed | `--verify` now re-reads the emitted U8 bytes in F16 and gates on cosine plus relative delta; playbook invocation made runnable (`345baa4`) |
+| Release | Principal boundary review | **RELEASE APPROVED** | Write-path, exit-code, and wire-schema boundaries hold |
+
+### 9.4 Follow-ups for `v1.1.6` (not in this release)
+
+1. **Consumer check (owner)**: `eg mcp` lives outside this repository. Confirm it does not read a non-null `recipe_threshold` as an applied decision threshold; for a bare checkpoint with `--recipe` the value changed from `null` to the recipe number (Open Decision #1 option (a)).
+2. `src/languages.rs:83` / `src/run.rs:236` still treat a broken `index.json` symlink as "no registry" (`Path::exists`), the anti-pattern `WP-01` removed for `tokenizer_config.json`.
+3. `Tokenizer::from_file` for `tokenizer.json` remains unbounded and symlink-following while `tokenizer_config.json` is capped at 256 KiB.
+4. `src/model/mod.rs` `unpack_int8` does not validate `scale.elem_count()` against the row count, unlike the new embedding guard.
+5. `tests/e2e_synthetic.rs` sits at 488/500 LOC; split the fixture into a shared module before adding another case.
+6. `--max-loaded 0` exits `1` as specified, though a flag-value error would normally be exit `2`.
