@@ -65,9 +65,12 @@ Subcommands:
 
 - `similarity`: compares `--text-a`/`--text-b`, their `-file` forms, or `{"text_a": ..., "text_b": ...}` on stdin.
 - `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`.
-- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests.
+- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>`
+  (checkpoint cache bound, default `2`) and `--warmup` (one forward pass before the first line).
 - `languages`: prints the installed languages, their checkpoints and thresholds.
-- `device-info`: prints the selected device (`metal` or `cpu`), language, model directory, and loaded recipe fields without loading weights.
+- `device-info`: prints the selected device (`metal` or `cpu`), language, model directory,
+  `recipe_threshold` (registry threshold, else recipe) and `effective_threshold` (what the encoder
+  receives without `--threshold`) without loading weights.
 
 ## Persistent serve pipe
 

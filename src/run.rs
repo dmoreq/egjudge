@@ -207,8 +207,10 @@ fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<(
 
 fn device_info(cfg: &LoadConfig) -> Result<()> {
     let choice = crate::device::DeviceChoice::select(cfg.preference)?;
-    // `--recipe` must stay visible even when `index.json` also carries a per-language threshold,
-    // which wins the precedence chain. Report both so callers can see what was overridden.
+    // `recipe_threshold` keeps its historical meaning: the first threshold in the precedence chain
+    // (registry, else recipe). `effective_threshold` is the value the encoder actually receives
+    // when no `--threshold` override is given, so a registry threshold that outranks `--recipe`
+    // shows up there instead of being hidden.
     let effective = resolve_threshold(None, cfg.threshold, cfg.recipe_threshold);
     println!(
         "{}",
