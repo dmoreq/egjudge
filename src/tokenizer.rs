@@ -1,11 +1,16 @@
 //! BPE tokenizer wrapper for BERT-style bi-encoder sequences.
 
 use std::path::Path;
+use std::str::FromStr;
 
 use tokenizers::Tokenizer;
 
 use crate::config::EncoderConfig;
 use crate::error::{Error, Result};
+
+/// Upper bound on `tokenizer.json`. The shipped checkpoints ship 2.1-3.6 MB; a larger file is a
+/// corrupt or hostile asset, and the whole string is parsed into memory anyway.
+const MAX_TOKENIZER_JSON: u64 = 8 * 1024 * 1024;
 
 pub struct PromptTokenizer {
     inner: Tokenizer,
@@ -16,7 +21,10 @@ pub struct PromptTokenizer {
 impl PromptTokenizer {
     pub fn load(dir: &Path, cfg: &EncoderConfig) -> Result<Self> {
         let path = dir.join("tokenizer").join("tokenizer.json");
-        let mut inner = Tokenizer::from_file(&path)
+        // Same boundary as `tokenizer_config.json`: regular file only, capped, then parsed.
+        let text = crate::batch::read_regular_capped(&path, MAX_TOKENIZER_JSON)
+            .map_err(|e| Error::Model(e.to_string()))?;
+        let mut inner = Tokenizer::from_str(&text)
             .map_err(|e| Error::Model(format!("{}: {e}", path.display())))?;
         // A `tokenizer.json` exported by a training script can embed `truncation`/`padding`
         // blocks (e.g. `max_length: 1024`). Those silently clip inputs below `--max-len` and

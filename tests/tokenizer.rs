@@ -123,4 +123,31 @@ mod tests {
         assert!(matches!(err, Error::Model(_)), "{err}");
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn load_rejects_a_directory_or_symlinked_tokenizer_json() {
+        let dir = tmp_dir("toksymlink");
+        // A directory where the tokenizer belongs must not be read as a checkpoint asset.
+        std::fs::create_dir_all(dir.join("tokenizer").join("tokenizer.json")).unwrap();
+        let err = PromptTokenizer::load(&dir, &config())
+            .err()
+            .expect("directory tokenizer must fail");
+        assert!(matches!(err, Error::Model(_)), "{err}");
+        assert!(err.to_string().contains("regular file"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        #[cfg(unix)]
+        {
+            let dir = tmp_dir("toksymlink2");
+            let real = dir.join("real_tokenizer.json");
+            std::fs::write(&real, "{}").unwrap();
+            std::os::unix::fs::symlink(&real, dir.join("tokenizer").join("tokenizer.json"))
+                .unwrap();
+            let err = PromptTokenizer::load(&dir, &config())
+                .err()
+                .expect("symlinked tokenizer must fail");
+            assert!(err.to_string().contains("regular file"), "{err}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    }
 }
