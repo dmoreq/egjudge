@@ -3,6 +3,30 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.5] - 2026-12-14
+
+### Fixed
+- Registry (`src/languages.rs`, `src/run.rs`): a corrupt `index.json` (broken symlink, directory, or oversized file) now fails with exit `1` instead of silently degrading to a bare `python` checkpoint at the registry root; only a missing `index.json` means "bare checkpoint".
+- Tokenizer (`src/tokenizer.rs`): clear any `truncation`/`padding` block baked into `tokenizer.json` so `--max-len` is the only length authority (a shipped `max_length: 1024` had silently cost `0.06` Rust S1 AUC); read both `tokenizer.json` (`8 MiB` cap) and `tokenizer_config.json` (`256 KiB` cap) through the symlink-safe regular-file reader so a corrupt checkpoint fails loudly instead of falling back to `encoder/config.json` ids.
+- `device-info` (`src/run.rs`): add `effective_threshold` (the value the encoder receives when no `--threshold` override is given) beside the existing `recipe_threshold` (registry threshold, else recipe), and round both keys to the 4 decimals the `languages` output already uses. A bare checkpoint with `--recipe` now reports the recipe number where v1.1.4 reported `null`; consumers outside this repository must not read a non-null `recipe_threshold` as an applied decision threshold.
+- CLI (`src/run.rs`): a closed stdout is now an I/O error (exit `6`) instead of a `println!` panic (exit `101`), keeping a dead consumer inside the documented exit-code contract.
+- Model loader (`src/model/mod.rs`): validate the INT8 `tok_embeddings` `q8`/`scale` dimensions at load and require one scale per quantised row in `unpack_int8`, failing with expected vs actual shape instead of an opaque reshape failure or reading the wrong row.
+
+### Added
+- `serve --max-loaded <N>` (default `2`, `0` rejected with exit `1`) replaces the hard-coded encoder cache bound, and `serve --warmup` preloads the served language and runs one forward pass before reading stdin.
+- `tests/e2e_synthetic.rs`: deterministic F16 and per-row INT8 SafeTensors end-to-end suite covering `similarity`, `embed`, and `serve` routing without a Hub download.
+- `scripts/quantize.py --verify`: INT8 round-trip `max |delta|` and per-row cosine report, exiting non-zero below a `0.99` cosine or `0.05` per-row relative-error floor and before writing variants.
+
+### Changed
+- `serve` answers invalid UTF-8 request lines with `decision: "error"` and keeps the pipe alive instead of substituting `U+FFFD`.
+- RoPE tables and cache extracted from `src/model/encoder.rs` into `src/model/rope.rs` (`499` -> `377` LOC, zero behaviour change).
+- `scripts/quantize_owl.py` renamed to `scripts/quantize.py`; the legacy `.models/owl` default is gone (`--model` is required).
+- Serve protocol tests moved to `tests/serve.rs`, tokenizer loader tests to `tests/tokenizer.rs`.
+
+### Not shipped
+- WP-06 (`ChunkedSwa::forward_interior` output merge) was benchmarked and rejected: similarity scores were bit-identical on 252 pairs, but Metal p50 went `66.5 -> 69.5` ms and p95 `107 -> 113` ms. The code was reverted rather than shipped as a regression.
+- Investigated and rejected: rounding `similarity.threshold` to 4 decimals (`serde_json` already emits the `f32` shortest round-trip `0.53`).
+
 ## [1.1.4] - 2026-12-14
 
 ### Fixed

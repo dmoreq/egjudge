@@ -17,7 +17,7 @@ use crate::bi_encoder::BiEncoder;
 use crate::cli::{Cli, Command};
 use crate::device::DevicePreference;
 use crate::error::{Error, Result};
-use crate::languages::{Language, Registry};
+use crate::languages::{round_threshold, Language, Registry};
 use crate::recipe::Recipe;
 
 pub const DEFAULT_THRESHOLD: f32 = 0.5;
@@ -69,8 +69,7 @@ pub fn run(cli: Cli) -> Result<()> {
         None => Recipe::default(),
     };
     if let Command::Languages = cli.command {
-        println!("{}", serde_json::to_string(&registry.describe())?);
-        return Ok(());
+        return emit(&serde_json::to_string(&registry.describe())?);
     }
     let language = registry.resolve(cli.language.as_deref())?;
     let cli_max_len = command_max_len(&cli.command);
@@ -90,7 +89,7 @@ fn command_max_len(command: &Command) -> Option<usize> {
     match command {
         Command::Similarity { max_len, .. }
         | Command::Embed { max_len, .. }
-        | Command::Serve { max_len } => *max_len,
+        | Command::Serve { max_len, .. } => *max_len,
         Command::Languages | Command::DeviceInfo => None,
     }
 }
@@ -106,7 +105,9 @@ fn dispatch(
         Command::Languages => unreachable!("languages short-circuits before model resolution"),
         Command::Similarity { .. } => similarity_command(cfg, &cli.command),
         Command::Embed { .. } => embed_command(cfg, &cli.command),
-        Command::Serve { .. } => crate::serve::run(
+        Command::Serve {
+            max_loaded, warmup, ..
+        } => crate::serve::run(
             registry.clone(),
             ServeOptions {
                 language: cli.language.clone(),
@@ -114,6 +115,8 @@ fn dispatch(
                 dtype: cfg.dtype,
                 recipe_threshold: cfg.recipe_threshold,
                 max_len: cli_max_len,
+                max_loaded: *max_loaded,
+                warmup: *warmup,
             },
         ),
     }
@@ -126,6 +129,10 @@ pub struct ServeOptions {
     pub dtype: candle_core::DType,
     pub recipe_threshold: Option<f32>,
     pub max_len: Option<usize>,
+    /// Simultaneously loaded checkpoints; older entries are evicted first.
+    pub max_loaded: usize,
+    /// Preload the served language and run one forward pass before reading stdin.
+    pub warmup: bool,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -188,29 +195,46 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     print_verdict(cfg, &verdict)
 }
 
+/// Write one NDJSON line and flush it.
+///
+/// A consumer that closes the pipe must surface as `Error::Io` (exit 6), not as a `println!`
+/// panic with exit 101, which is outside the documented contract.
+fn emit(line: &str) -> Result<()> {
+    use std::io::Write;
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    writeln!(out, "{line}")?;
+    out.flush()?;
+    Ok(())
+}
+
 fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<()> {
     let tagged = TaggedVerdict {
         language: &cfg.language.name,
         body: verdict,
     };
-    println!("{}", serde_json::to_string(&tagged)?);
-    Ok(())
+    emit(&serde_json::to_string(&tagged)?)
 }
 
 fn device_info(cfg: &LoadConfig) -> Result<()> {
     let choice = crate::device::DeviceChoice::select(cfg.preference)?;
-    println!(
-        "{}",
-        json!({
+    // `recipe_threshold` keeps its historical meaning: the first threshold in the precedence chain
+    // (registry, else recipe). `effective_threshold` is the value the encoder actually receives
+    // when no `--threshold` override is given, so a registry threshold that outranks `--recipe`
+    // shows up there instead of being hidden.
+    let effective = resolve_threshold(None, cfg.threshold, cfg.recipe_threshold);
+    emit(
+        &json!({
             "device": choice.name,
             "language": cfg.language.name,
             "model": cfg.language.dir.display().to_string(),
             "checkpoint": cfg.language.checkpoint,
-            "recipe_threshold": cfg.threshold,
+            "recipe_threshold": cfg.threshold.or(cfg.recipe_threshold).map(round_threshold),
+            "effective_threshold": round_threshold(effective),
             "max_len": cfg.max_len,
         })
-    );
-    Ok(())
+        .to_string(),
+    )
 }
 
 fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
@@ -221,7 +245,9 @@ fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
         return Ok(dir);
     }
     let default_root = home()?.join(".engram").join("judge").join("models");
-    if default_root.join("index.json").exists() {
+    // `symlink_metadata` (not `exists`) so a corrupt registry entry keeps `default_root` selected
+    // and fails its own load, instead of silently falling back to the legacy single checkpoint.
+    if std::fs::symlink_metadata(default_root.join("index.json")).is_ok() {
         return Ok(default_root);
     }
     // Legacy single-checkpoint override, only until a registry is installed.

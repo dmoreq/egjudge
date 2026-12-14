@@ -80,24 +80,31 @@ impl Registry {
     /// Load a registry root. Without `index.json` the root is a single checkpoint.
     pub fn load(root: &Path) -> Result<Self> {
         let path = root.join("index.json");
-        if !path.exists() {
-            return Ok(Self {
-                root: root.to_path_buf(),
-                index: Index {
-                    schema: 1,
-                    default: Some(FALLBACK_LANGUAGE.to_string()),
-                    languages: BTreeMap::from([(
-                        FALLBACK_LANGUAGE.to_string(),
-                        LanguageSpec {
-                            dir: ".".to_string(),
-                            checkpoint: None,
-                            threshold: None,
-                            max_len: None,
-                        },
-                    )]),
-                },
-                has_index: false,
-            });
+        // Only a missing `index.json` means "bare checkpoint". A broken symlink, a directory, or
+        // an oversized file is a corrupt install and must fail loudly instead of silently serving
+        // the root as a bare `python` checkpoint.
+        match std::fs::symlink_metadata(&path) {
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self {
+                    root: root.to_path_buf(),
+                    index: Index {
+                        schema: 1,
+                        default: Some(FALLBACK_LANGUAGE.to_string()),
+                        languages: BTreeMap::from([(
+                            FALLBACK_LANGUAGE.to_string(),
+                            LanguageSpec {
+                                dir: ".".to_string(),
+                                checkpoint: None,
+                                threshold: None,
+                                max_len: None,
+                            },
+                        )]),
+                    },
+                    has_index: false,
+                });
+            }
+            Err(err) => return Err(Error::Input(format!("{}: {err}", path.display()))),
         }
         let canon_root = std::fs::canonicalize(root)
             .map_err(|e| Error::Input(format!("{}: {e}", root.display())))?;
@@ -154,9 +161,7 @@ impl Registry {
                 language: name.as_str(),
                 dir: spec.dir.as_str(),
                 checkpoint: spec.checkpoint.as_deref(),
-                threshold: spec
-                    .threshold
-                    .map(|t| (f64::from(t) * 10_000.0).round() / 10_000.0),
+                threshold: spec.threshold.map(round_threshold),
                 max_len: spec
                     .max_len
                     .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN),
@@ -170,6 +175,12 @@ impl Registry {
             languages,
         }
     }
+}
+
+/// Round an `f32` threshold to the 4 decimals the JSON surface publishes, so `0.61f32` prints as
+/// `0.61` instead of `0.6100000143051147`.
+pub(crate) fn round_threshold(value: f32) -> f64 {
+    (f64::from(value) * 10_000.0).round() / 10_000.0
 }
 
 fn validate_index(path: &Path, canon_root: &Path, index: &mut Index) -> Result<()> {

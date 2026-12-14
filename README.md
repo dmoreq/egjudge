@@ -7,7 +7,7 @@ no daemon, and no Python at runtime. One JSON line per call.
 
 ## Shipping artifacts
 
-Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize_owl.py`):
+Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize.py`):
 
 | Language | Checkpoint | Hub repository | Disk | `s1` AUC (F1) | p50 (Metal) | Peak RSS | Default `max_len` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -15,6 +15,12 @@ Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize_
 | `rust` | `engram/rust-6l` | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) | 29.3 MB | 0.9414 (0.8841) | 41.4 ms | 124.6 MB | 2048 |
 
 `owl-int4` (12 layers, 4 languages) stays on the Hub as a superseded release.
+
+## Documentation
+
+- **Python model report & Hub card**: [docs/models/python-6l.md](docs/models/python-6l.md)
+- **Rust model report & Hub card**: [docs/models/rust-6l.md](docs/models/rust-6l.md)
+- **Consolidated model engineering playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
 
 ## Languages
 
@@ -59,9 +65,12 @@ Subcommands:
 
 - `similarity`: compares `--text-a`/`--text-b`, their `-file` forms, or `{"text_a": ..., "text_b": ...}` on stdin.
 - `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`.
-- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests.
+- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>`
+  (checkpoint cache bound, default `2`) and `--warmup` (one forward pass before the first line).
 - `languages`: prints the installed languages, their checkpoints and thresholds.
-- `device-info`: prints the selected device (`metal` or `cpu`), language, model directory, and loaded recipe fields without loading weights.
+- `device-info`: prints the selected device (`metal` or `cpu`), language, model directory,
+  `recipe_threshold` (registry threshold, else recipe) and `effective_threshold` (what the encoder
+  receives without `--threshold`) without loading weights.
 
 ## Persistent serve pipe
 
@@ -71,7 +80,11 @@ line until stdin closes:
 - `{"text": "..."}` for embeddings
 - `"language": "python"` optional on either shape; omitted, the CLI language applies
 
-Each request line is capped at 256 KiB. A malformed or over-cap line answers
+`--max-loaded <N>` bounds the checkpoint cache (default `2`, least recently used is evicted;
+`0` is rejected). `--warmup` preloads the served language and runs one forward pass before the
+first request, so the first caller does not pay cold Metal compilation.
+
+Each request line is capped at 256 KiB. A malformed, non-UTF-8, or over-cap line answers
 `{"decision":"error","error":...}` and keeps the session alive — one bad request never kills the
 pipe for the callers behind it. This is the transport `eg mcp` uses for its coprocess session.
 
@@ -139,6 +152,7 @@ src/
   model/attention.rs Exact chunked sliding-window SDPA on Metal (`O(seq * radius)`)
   model/encoder.rs   ModernBERT forward: embeddings, fused RoPE, split GeGLU, global + sliding attention
   model/norm.rs      fused layer norm for bias-free checkpoints
+  model/rope.rs      RoPE tables and the grow-to-`max_len` cache
   model/mod.rs       checkpoint loader, INT8 dequant, lazy INT8 embeddings, forward, pooling
   tokenizer.rs       BPE tokenizer wrapper, BERT-style encode
   bi_encoder.rs      pooled embedding, cosine similarity, syntax penalty
@@ -148,17 +162,22 @@ src/
   serve.rs           persistent stdio request/verdict loop
   run.rs, cli.rs     subcommands, stdin/file inputs, exit codes
 scripts/
-  quantize_owl.py    FP16 / INT8 checkpoint quantiser
+  quantize.py        FP16 / INT8 checkpoint quantiser with --verify
   publish_model.sh   upload a checkpoint to the Hub
+docs/
+  models/            per-language model reports & Hugging Face cards (python-6l.md, rust-6l.md)
+  reports/           consolidated model engineering playbook
 tests/
   cli.rs             exit codes and command surface
+  serve.rs           serve protocol: exit codes, warmup, LRU bound, UTF-8 lines
+  tokenizer.rs       loader contract: CLI length budget, capped config reads
+  e2e_synthetic.rs   synthetic F16 + INT8 checkpoints driven through the binary
   scripts/           allowlist, write-path, and hygiene checks
 ```
 
 ## Limits
 
-- The bi-encoder loses single-token differences: near-miss F1 is 0.71 against 0.96 for real clones.
-  `engram`'s deterministic detectors and its code graph resolve most of that band.
-- The first Metal call compiles kernels: a cold `similarity` takes ~9 s, warm calls ~40 ms.
+- Pooled bi-encoder embeddings lose single-token operator/literal differences (`s2_rust_mutants` AUC `0.6573` on `rust-6l`; `Python S4` AUC `0.3738` on `python-6l`). `engram`'s deterministic detectors and code graph resolve that band.
+- The first Metal call compiles kernels: a cold `similarity` takes ~9 s; warm calls take ~9.6 ms for Python (`max_len=512`) and ~41.4 ms for Rust (`max_len=2048`).
 - Batch size is one; the encoder skips padding masks.
 - INT8 shrinks both disk and embedding RAM: `tok_embeddings` stays INT8 on device and dequantises only the looked-up tokens per forward pass; transformer weights unpack to `--dtype` (`f16` by default; pass `--dtype f32` for reference numerics).

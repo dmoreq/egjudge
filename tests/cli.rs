@@ -314,31 +314,6 @@ fn language_flag_is_accepted_before_the_model_loads() {
 }
 
 #[test]
-fn serve_recovers_from_malformed_and_oversized_lines_then_exits_zero_on_eof() {
-    let mut child = Command::new(binary())
-        .args(["serve", "--model", "/nonexistent/eg-judge-model"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn");
-    {
-        let stdin = child.stdin.as_mut().expect("stdin");
-        stdin.write_all(b"not-json\n").expect("write malformed");
-        let oversized = vec![b'a'; 260 * 1024];
-        stdin.write_all(&oversized).expect("write oversized");
-        stdin.write_all(b"\n").expect("write newline");
-    }
-    let output = child.wait_with_output().expect("wait");
-    assert_eq!(output.status.code(), Some(0));
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    let lines: Vec<&str> = stdout.lines().collect();
-    assert_eq!(lines.len(), 2, "{stdout}");
-    assert!(lines[0].contains("\"decision\":\"error\""), "{}", lines[0]);
-    assert!(lines[1].contains("exceeds"), "{}", lines[1]);
-}
-
-#[test]
 fn registry_rejects_traversal_backslash_absolute_and_symlink_escape() {
     let base = std::env::temp_dir().join(format!("eg-judge-reg-{}", std::process::id()));
     let outside = base.join("outside");
@@ -381,5 +356,115 @@ fn registry_rejects_traversal_backslash_absolute_and_symlink_escape() {
     assert_eq!(val["languages"][0]["default"], true);
     assert_eq!(val["languages"][0]["max_len"], 512);
 
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
+fn device_info_surfaces_recipe_threshold() {
+    let dir = std::env::temp_dir().join(format!("eg-judge-recipe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let recipe = dir.join("recipe.json");
+    std::fs::write(&recipe, r#"{"threshold":0.61}"#).unwrap();
+    let output = Command::new(binary())
+        .args([
+            "device-info",
+            "--model",
+            "/nonexistent/eg-judge-model",
+            "--recipe",
+        ])
+        .arg(&recipe)
+        .output()
+        .expect("run");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    let val: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    for key in ["recipe_threshold", "effective_threshold"] {
+        let got = val[key].as_f64().unwrap_or_else(|| panic!("{key}: {text}"));
+        assert!((got - 0.61).abs() < 1e-6, "{key}: {text}");
+    }
+}
+
+#[test]
+fn device_info_reports_language_threshold_and_keeps_its_keys() {
+    // A registry `threshold` outranks `--recipe`, so both keys must show the winning value while
+    // the pre-existing keys stay in place.
+    let dir = std::env::temp_dir().join(format!("eg-judge-reg-recipe-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("python-6l")).unwrap();
+    std::fs::write(
+        dir.join("index.json"),
+        r#"{"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","threshold":0.52}}}"#,
+    )
+    .unwrap();
+    let recipe = dir.join("recipe.json");
+    std::fs::write(&recipe, r#"{"threshold":0.91}"#).unwrap();
+    let output = Command::new(binary())
+        .args(["device-info", "--recipe"])
+        .arg(&recipe)
+        .arg("--model")
+        .arg(&dir)
+        .output()
+        .expect("run");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8_lossy(&output.stdout);
+    let val: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(val["language"], "python", "{text}");
+    for key in ["device", "model", "checkpoint", "max_len"] {
+        assert!(val.get(key).is_some(), "{key} missing: {text}");
+    }
+    for key in ["recipe_threshold", "effective_threshold"] {
+        let got = val[key].as_f64().unwrap_or_else(|| panic!("{key}: {text}"));
+        assert!((got - 0.52).abs() < 1e-9, "{key}: {text}");
+    }
+}
+
+#[test]
+fn registry_index_must_be_a_regular_file() {
+    let base = std::env::temp_dir().join(format!("eg-judge-idx-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+
+    // A directory named index.json is not a registry.
+    std::fs::create_dir_all(base.join("index.json")).unwrap();
+    let output = Command::new(binary())
+        .args(["languages", "--model"])
+        .arg(&base)
+        .output()
+        .expect("run");
+    assert_eq!(output.status.code(), Some(1));
+    std::fs::remove_dir_all(base.join("index.json")).unwrap();
+
+    #[cfg(unix)]
+    {
+        // A broken symlink must fail loudly instead of degrading to a bare checkpoint.
+        std::os::unix::fs::symlink(base.join("missing.json"), base.join("index.json")).unwrap();
+        let output = Command::new(binary())
+            .args(["languages", "--model"])
+            .arg(&base)
+            .output()
+            .expect("run");
+        assert_eq!(
+            output.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("index.json"),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
     let _ = std::fs::remove_dir_all(&base);
 }

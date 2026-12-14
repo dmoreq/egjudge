@@ -97,6 +97,12 @@ pub enum Command {
         /// Token cap per side (defaults to each language's config or 512)
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
+        /// Upper bound on simultaneously loaded checkpoints, evicted LRU-first
+        #[arg(long, value_name = "N", default_value_t = 2)]
+        max_loaded: usize,
+        /// Preload the served language and run one forward pass before reading stdin
+        #[arg(long)]
+        warmup: bool,
     },
     /// List installed languages, their checkpoints and thresholds
     Languages,
