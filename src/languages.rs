@@ -80,24 +80,31 @@ impl Registry {
     /// Load a registry root. Without `index.json` the root is a single checkpoint.
     pub fn load(root: &Path) -> Result<Self> {
         let path = root.join("index.json");
-        if !path.exists() {
-            return Ok(Self {
-                root: root.to_path_buf(),
-                index: Index {
-                    schema: 1,
-                    default: Some(FALLBACK_LANGUAGE.to_string()),
-                    languages: BTreeMap::from([(
-                        FALLBACK_LANGUAGE.to_string(),
-                        LanguageSpec {
-                            dir: ".".to_string(),
-                            checkpoint: None,
-                            threshold: None,
-                            max_len: None,
-                        },
-                    )]),
-                },
-                has_index: false,
-            });
+        // Only a missing `index.json` means "bare checkpoint". A broken symlink, a directory, or
+        // an oversized file is a corrupt install and must fail loudly instead of silently serving
+        // the root as a bare `python` checkpoint.
+        match std::fs::symlink_metadata(&path) {
+            Ok(_) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                return Ok(Self {
+                    root: root.to_path_buf(),
+                    index: Index {
+                        schema: 1,
+                        default: Some(FALLBACK_LANGUAGE.to_string()),
+                        languages: BTreeMap::from([(
+                            FALLBACK_LANGUAGE.to_string(),
+                            LanguageSpec {
+                                dir: ".".to_string(),
+                                checkpoint: None,
+                                threshold: None,
+                                max_len: None,
+                            },
+                        )]),
+                    },
+                    has_index: false,
+                });
+            }
+            Err(err) => return Err(Error::Input(format!("{}: {err}", path.display()))),
         }
         let canon_root = std::fs::canonicalize(root)
             .map_err(|e| Error::Input(format!("{}: {e}", root.display())))?;
