@@ -27,14 +27,16 @@ pub struct EncoderConfig {
     pub local_rope_theta: Option<f64>,
     #[serde(default)]
     pub rope_parameters: Option<RopeParameters>,
-    #[serde(default = "default_true")]
-    pub norm_bias: bool,
     #[serde(default)]
     pub cls_token_id: Option<u32>,
     #[serde(default)]
     pub sep_token_id: Option<u32>,
+    /// Per-layer attention kind from the HF checkpoint, e.g. `["full_attention",
+    /// "sliding_attention", ...]`. A pruned model can keep an uneven set of layers, so the
+    /// `global_attn_every_n_layers` modulo rule cannot reconstruct it; when this array is present
+    /// it is authoritative, which keeps PyTorch and Rust in agreement.
     #[serde(default)]
-    pub mask_token_id: Option<u32>,
+    pub layer_types: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -56,10 +58,6 @@ fn default_local_attention() -> usize {
 
 fn default_layernorm_eps() -> f64 {
     1e-5
-}
-
-fn default_true() -> bool {
-    true
 }
 
 impl EncoderConfig {
@@ -96,6 +94,11 @@ impl EncoderConfig {
     }
 
     pub fn is_global_layer(&self, index: usize) -> bool {
+        // The checkpoint's explicit per-layer list wins when present: a pruned model keeps an
+        // uneven layer set, and the modulo fallback would misclassify it and break parity.
+        if let Some(kind) = self.layer_types.get(index) {
+            return kind == "full_attention";
+        }
         self.global_attn_every_n_layers == 0
             || index.is_multiple_of(self.global_attn_every_n_layers)
     }
@@ -122,27 +125,99 @@ impl ModelConfig {
     pub fn load(dir: &Path) -> Result<Self> {
         let encoder_path = dir.join("encoder").join("config.json");
         let meta_path = dir.join("lazy.json");
-        let encoder_text = std::fs::read_to_string(&encoder_path)
-            .map_err(|e| Error::Model(format!("{}: {e}", encoder_path.display())))?;
-        let meta_text = std::fs::read_to_string(&meta_path)
-            .map_err(|e| Error::Model(format!("{}: {e}", meta_path.display())))?;
+        let encoder_text = crate::batch::read_regular_capped(&encoder_path, 256 * 1024)
+            .map_err(|e| Error::Model(e.to_string()))?;
+        let meta_text = crate::batch::read_regular_capped(&meta_path, 256 * 1024)
+            .map_err(|e| Error::Model(e.to_string()))?;
         let encoder: EncoderConfig = serde_json::from_str(&encoder_text)
             .map_err(|e| Error::Model(format!("{}: {e}", encoder_path.display())))?;
         let meta: LazyMeta = serde_json::from_str(&meta_text)
             .map_err(|e| Error::Model(format!("{}: {e}", meta_path.display())))?;
-        if !encoder
-            .hidden_size
-            .is_multiple_of(encoder.num_attention_heads)
-        {
-            return Err(Error::Model(format!(
-                "hidden_size {} is not divisible by num_attention_heads {}",
-                encoder.hidden_size, encoder.num_attention_heads
-            )));
-        }
+        validate_encoder(&encoder)?;
         Ok(Self { encoder, meta })
     }
 
     pub fn prefix(&self) -> &str {
         self.meta.weight_prefix.as_deref().unwrap_or("encoder")
+    }
+}
+
+fn validate_encoder(encoder: &EncoderConfig) -> Result<()> {
+    if encoder.vocab_size == 0
+        || encoder.hidden_size == 0
+        || encoder.num_attention_heads == 0
+        || encoder.num_hidden_layers > 256
+        || encoder.hidden_size.checked_mul(3).is_none()
+        || encoder.intermediate_size.checked_mul(2).is_none()
+    {
+        return Err(Error::Model(
+            "invalid encoder dimensions or layer count".to_string(),
+        ));
+    }
+    if !encoder
+        .hidden_size
+        .is_multiple_of(encoder.num_attention_heads)
+    {
+        return Err(Error::Model(format!(
+            "hidden_size {} is not divisible by num_attention_heads {}",
+            encoder.hidden_size, encoder.num_attention_heads
+        )));
+    }
+    let head_dim = encoder.head_dim();
+    if head_dim < 2 || !head_dim.is_multiple_of(2) {
+        return Err(Error::Model(format!(
+            "head_dim {head_dim} must be even and >= 2"
+        )));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EncoderConfig;
+
+    fn parse(layer_types: &str) -> EncoderConfig {
+        let json = format!(
+            r#"{{"vocab_size": 1, "hidden_size": 4, "num_hidden_layers": 4,
+                "num_attention_heads": 1, "intermediate_size": 8,
+                "global_attn_every_n_layers": 3, "layer_types": {layer_types}}}"#
+        );
+        serde_json::from_str(&json).unwrap()
+    }
+
+    #[test]
+    fn explicit_layer_types_override_the_modulo_rule() {
+        // A pruned model keeps an uneven layer set; the modulo rule would call index 2 global.
+        let cfg = parse(
+            r#"["full_attention", "sliding_attention", "sliding_attention", "full_attention"]"#,
+        );
+        assert!(cfg.is_global_layer(0));
+        assert!(!cfg.is_global_layer(1));
+        assert!(!cfg.is_global_layer(2));
+        assert!(cfg.is_global_layer(3));
+    }
+
+    #[test]
+    fn absent_layer_types_fall_back_to_the_modulo_rule() {
+        let json = r#"{"vocab_size": 1, "hidden_size": 4, "num_hidden_layers": 4,
+                       "num_attention_heads": 1, "intermediate_size": 8,
+                       "global_attn_every_n_layers": 3}"#;
+        let cfg: EncoderConfig = serde_json::from_str(json).unwrap();
+        assert!(cfg.is_global_layer(0));
+        assert!(!cfg.is_global_layer(1));
+        assert!(!cfg.is_global_layer(2));
+        assert!(cfg.is_global_layer(3));
+    }
+
+    #[test]
+    fn validate_encoder_rejects_zero_dims_and_huge_layers() {
+        let mut cfg = parse(r#"["full_attention"]"#);
+        cfg.hidden_size = 0;
+        cfg.num_attention_heads = 0;
+        assert!(super::validate_encoder(&cfg).is_err());
+
+        let mut huge = parse(r#"["full_attention"]"#);
+        huge.num_hidden_layers = 1_000_000;
+        assert!(super::validate_encoder(&huge).is_err());
     }
 }

@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Write FP16, INT8 and INT4-group64 variants of a sentence-encoder checkpoint.
+"""Write FP16 and INT8 variants of a sentence-encoder checkpoint.
 
 Layout produced (safetensors):
 
 - FP16: every tensor cast to F16.
-- INT8: `name.q8` (I8) + `name.scale` (F32, one per output row); norms and 1-D tensors stay F16.
-- INT4: `name.q4` (U8, two signed nibbles per byte, low nibble first) + `name.scale`
-  (F32, one per group of 64 columns); norms and 1-D tensors stay F16.
+- INT8: `name.q8` (U8-encoded I8) + `name.scale` (F32, one per output row); norms and 1-D tensors stay F16.
 
-`eg-judge` dequantises at load time, so disk drops while resident memory stays at the F16 floor.
+`eg-judge` keeps `tok_embeddings` in INT8 on device and dequantises linear layers into `--dtype`.
 
 Usage:
-    .venv/bin/python scripts/quantize_owl.py --model .models/owl --formats fp16,int8,int4
+    .venv/bin/python scripts/quantize_owl.py --model .models/checkpoint --formats fp16,int8
 """
 
 from __future__ import annotations
@@ -37,36 +35,18 @@ def quantise_int8(tensor: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
     return quantised, scale
 
 
-def quantise_int4(tensor: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    rows = tensor.shape[0]
-    cols = tensor.shape[1]
-    if cols % GROUP != 0:
-        raise ValueError(f"columns {cols} not divisible by group {GROUP}")
-    groups = cols // GROUP
-    grouped = tensor.float().reshape(rows, groups, GROUP)
-    scale = grouped.abs().amax(dim=2).clamp(min=1e-8) / 7.0
-    quantised = (grouped / scale.unsqueeze(2)).round().clamp(-7, 7)
-    packed = quantised.reshape(rows, groups * GROUP).to(torch.int16) & 0x0F
-    packed = (packed[:, 0::2] | (packed[:, 1::2] << 4)).to(torch.uint8)
-    return packed, scale.reshape(rows, groups)
-
-
 def is_quantisable(name: str, tensor: torch.Tensor) -> bool:
-    # Embeddings are quantised too: at 38.6 M parameters they dominate the 80 MB tier cap.
     return tensor.dim() == 2 and tensor.shape[1] % GROUP == 0
 
 
 def convert(source: torch.Tensor, fmt: str, name: str) -> dict[str, torch.Tensor]:
-    if not is_quantisable(name, source):
-        return {name: source.to(torch.float16)}
-    if fmt == "fp16":
+    if not is_quantisable(name, source) or fmt == "fp16":
         return {name: source.to(torch.float16)}
     if fmt == "int8":
         q, s = quantise_int8(source)
         # safetensors readers in candle do not decode I8; store the same bytes as U8.
         return {f"{name}.q8": q.view(torch.uint8), f"{name}.scale": s}
-    q, s = quantise_int4(source)
-    return {f"{name}.q4": q, f"{name}.scale": s}
+    raise ValueError(f"unsupported format {fmt!r}; expected fp16 or int8")
 
 
 def write_variant(root: str, out: str, fmt: str, state: dict[str, torch.Tensor]) -> int:
@@ -75,12 +55,16 @@ def write_variant(root: str, out: str, fmt: str, state: dict[str, torch.Tensor])
         tensors.update(convert(tensor, fmt, name))
     os.makedirs(out, exist_ok=True)
     save_file(tensors, os.path.join(out, "model.safetensors"))
-    with open(os.path.join(root, "config.json")) as handle:
-        config = json.load(handle)
     os.makedirs(os.path.join(out, "encoder"), exist_ok=True)
     shutil.copy2(os.path.join(root, "encoder", "config.json"), os.path.join(out, "encoder", "config.json"))
     os.makedirs(os.path.join(out, "tokenizer"), exist_ok=True)
     shutil.copy2(os.path.join(root, "tokenizer", "tokenizer.json"), os.path.join(out, "tokenizer", "tokenizer.json"))
+    tok_cfg = os.path.join(root, "tokenizer", "tokenizer_config.json")
+    if os.path.exists(tok_cfg):
+        shutil.copy2(tok_cfg, os.path.join(out, "tokenizer", "tokenizer_config.json"))
+    recipe = os.path.join(root, "recipe.json")
+    if os.path.exists(recipe):
+        shutil.copy2(recipe, os.path.join(out, "recipe.json"))
     with open(os.path.join(root, "lazy.json")) as handle:
         lazy = json.load(handle)
     lazy["weight_format"] = fmt
@@ -95,7 +79,7 @@ def write_variant(root: str, out: str, fmt: str, state: dict[str, torch.Tensor])
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default=os.path.join(REPO_ROOT, ".models", "owl"))
-    parser.add_argument("--formats", default="fp16,int8,int4")
+    parser.add_argument("--formats", default="fp16,int8")
     args = parser.parse_args()
 
     root = os.path.abspath(args.model)

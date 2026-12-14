@@ -3,6 +3,62 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.4] - 2026-12-14
+
+### Fixed
+- Registry containment & schema validation (`src/languages.rs`): enforce `schema == 1`, forward-slash relative `dir` containment inside canonicalized root, and persist inferred `default`; include `max_len` in `languages` output.
+- `serve` protocol & lifecycle (`src/serve.rs`, `src/run.rs`, `src/bi_encoder.rs`): validate `ServeEnvelope` before loading checkpoints, isolate `recipe_threshold`, share one `DeviceChoice`, bound `Encoders` LRU capacity to `2`, and convert inference errors to `decision: "error"` verdicts.
+- Model & I/O safety (`src/config.rs`, `src/model/encoder.rs`, `src/model/attention.rs`, `src/model/mod.rs`, `src/batch.rs`): validate encoder dims/heads, split 2-slot RoPE cache, narrow cached `local_mask`, reject non-finite pooled embeddings, and fix exact-cap `read_bounded`.
+
+### Removed
+- Obsolete BigCloneBench/owl scripts (`scripts/eval_owl.py`, `scripts/eval_token_diff.py`, `scripts/fetch_bigclonebench.py`) and legacy `.q4`/`owl-int4` defaults from docs and scripts.
+
+## [1.1.3] - 2026-12-14
+
+### Added
+- Rust language checkpoint `engram/rust-6l` (`KD-6L-BI`, INT8, 29.3 MB on disk, `0.9414` `s1_balanced` test AUC, `41.4 ms` p50 Metal at `max_len=2048`, `124.6 MB` Peak RSS), published at `DMoreQ/engram-judge-rust`.
+- Per-language `max_len` in `index.json` (`LanguageSpec::max_len`) so `rust` defaults to `2048` and `python` defaults to `512` without explicit CLI `--max-len` overrides.
+- Per-layer `layer_types` support in `EncoderConfig::is_global_layer` for non-uniform pruned ModernBERT checkpoints.
+- INT8 weight loader (`.q8` + `.scale`) with lazy on-device `TokEmbeddings::Int8` dequantisation (`-47%` disk, `-25%` Peak RSS).
+
+### Changed
+- Batched chunked sliding-window SDPA (`src/model/attention.rs`, `BLOCK=128`), grow-to-`max_len` RoPE cache with fused `candle_nn::rotary_emb::rope`, and split GeGLU `gate`/`up` projections (`src/model/encoder.rs`).
+- Shipping `engram/python-6l` updated to INT8 (`30.7 MB`, `125.8 MB` Peak RSS, `9.6 ms` p50, `0.9893` AUC).
+
+### Removed
+- Legacy `.q4` (INT4) dequantisation path from `src/model/mod.rs`.
+- Experimental `scripts/exp/` harness and intermediate study reports.
+
+## [1.1.2] - 2026-12-12
+
+### Added
+- Language registry: `--model` now points at a registry root with `index.json` mapping each source
+  language to its checkpoint and threshold; `EG_ENGRAM_MODELS` is the new default root and
+  `EG_JUDGE_MODEL` still works as a single-checkpoint fallback. A root without `index.json` serves
+  as `python`.
+- `--language` global flag (env `EG_ENGRAM_LANGUAGE`): picks the checkpoint per call; `serve` also
+  accepts `"language"` on each request line and answers an `error` verdict naming the installed
+  languages when the requested one is missing.
+- `languages` subcommand: prints the installed languages, checkpoints, thresholds and the default.
+- Verdicts carry `"language"`; `device-info` reports the language, checkpoint and threshold.
+
+### Changed
+- Default model root moves from `~/.engram/judge/model` to `~/.engram/judge/models`.
+- Shipping checkpoint is the Python 6-layer model `engram/python-6l` (53.7 MB, Python S1 F1 0.9600,
+  p50 21.4 ms) instead of `owl-int4`; the `owl-int4` Hub repository stays as a superseded release.
+
+## [1.1.1] - 2026-11-30
+
+### Changed
+- Default `--dtype` to `f16` (halving resident memory) and convert `--device` and `--dtype` to `clap::ValueEnum`.
+- Cache RoPE `cos`/`sin` tables once per forward pass instead of recomputing per layer, and decompose `Encoder::load`.
+- Rename `LayaModel` to `EncoderModel`, extract `LoadConfig::load_encoder`, and unify NDJSON pair/text DTOs and blank-text validation across `batch`, `run`, and `serve`.
+- Enforce zero runtime filesystem writes in `tests/scripts/write_path_check.sh` and clean up `tests/scripts/hygiene_check.sh`.
+
+### Removed
+- `bench` subcommand, global `--device-info` flag, `src/bench.rs`, `src/corpus.rs`, `src/cli_out.rs`, `tests/corpus/`, and `docs/bench/` / `docs/reports/`.
+- Unused INT8 (`q8`) dequantisation path and legacy Laya config/recipe fields (`temperature`, `max_f1_threshold`, `gray_zone`, `note`, `norm_bias`, `mask_token_id`).
+
 ## [1.1.0] - 2026-11-30
 
 ### Added

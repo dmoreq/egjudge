@@ -2,7 +2,24 @@
 
 use std::path::PathBuf;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+
+use crate::device::DevicePreference;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum WeightDtype {
+    F32,
+    F16,
+}
+
+impl WeightDtype {
+    pub fn to_candle(self) -> candle_core::DType {
+        match self {
+            Self::F32 => candle_core::DType::F32,
+            Self::F16 => candle_core::DType::F16,
+        }
+    }
+}
 
 #[derive(Debug, Parser)]
 #[command(
@@ -11,26 +28,21 @@ use clap::{Parser, Subcommand};
     about = "Offline semantic judge for engram anti-reinvention and memory verdicts"
 )]
 pub struct Cli {
-    /// Checkpoint directory (default: $EG_JUDGE_MODEL, else ~/.engram/judge/model)
-    #[arg(long, global = true, value_name = "DIR", env = "EG_JUDGE_MODEL")]
+    /// Model registry root (default: $EG_ENGRAM_MODELS, else ~/.engram/judge/models)
+    #[arg(long, global = true, value_name = "DIR")]
     pub model: Option<PathBuf>,
     /// Execution device
-    #[arg(
-        long,
-        global = true,
-        value_name = "auto|cpu|metal",
-        default_value = "auto"
-    )]
-    pub device: String,
-    /// Weight dtype: f32 keeps the reference numerics, f16 halves resident memory
-    #[arg(long, global = true, value_name = "f32|f16", default_value = "f32")]
-    pub dtype: String,
-    /// Calibration recipe with "temperature" and "threshold"
+    #[arg(long, global = true, value_enum, default_value_t = DevicePreference::Auto)]
+    pub device: DevicePreference,
+    /// Weight dtype: f16 halves resident memory, f32 keeps reference numerics
+    #[arg(long, global = true, value_enum, default_value_t = WeightDtype::F16)]
+    pub dtype: WeightDtype,
+    /// Calibration recipe with "threshold"
     #[arg(long, global = true, value_name = "FILE")]
     pub recipe: Option<PathBuf>,
-    /// Print the selected device to stderr before the verdict
-    #[arg(long, global = true)]
-    pub device_info: bool,
+    /// Source language to serve (registry index default when omitted)
+    #[arg(long, global = true, value_name = "LANG", env = "EG_ENGRAM_LANGUAGE")]
+    pub language: Option<String>,
     #[command(subcommand)]
     pub command: Command,
 }
@@ -60,11 +72,11 @@ pub enum Command {
         /// Cosine threshold for the duplicate call
         #[arg(long, value_name = "P")]
         threshold: Option<f32>,
-        /// Token cap per side
-        #[arg(long, default_value_t = crate::bi_encoder::DEFAULT_BI_MAX_LEN)]
-        max_len: usize,
+        /// Token cap per side (defaults to language config or 512)
+        #[arg(long, value_name = "N")]
+        max_len: Option<usize>,
     },
-    /// Print the pooled, L2-normalised embedding of one text
+    /// Print the pooled, L2-normalised embedding of one text or an NDJSON --stdin batch
     Embed {
         /// Text passed inline
         #[arg(long, value_name = "TEXT", conflicts_with = "text_file")]
@@ -75,35 +87,19 @@ pub enum Command {
         /// Read NDJSON texts from stdin (one `{"text": "..."}` object per line)
         #[arg(long, conflicts_with_all = ["text", "text_file"])]
         stdin: bool,
-        /// Token cap
-        #[arg(long, default_value_t = crate::bi_encoder::DEFAULT_BI_MAX_LEN)]
-        max_len: usize,
-    },
-    /// Run a corpus through the judge and report latency and F1
-    Bench {
-        /// JSONL corpus: {"a": "...", "b": "...", "label": 0|1, "kind": "duplicate"|"supersede"}
-        #[arg(long, value_name = "FILE")]
-        corpus: PathBuf,
-        /// Repeats over the whole corpus
-        #[arg(long, default_value_t = 10)]
-        iterations: usize,
-        /// Decision threshold used for precision, recall and F1
-        #[arg(long, value_name = "P")]
-        threshold: Option<f32>,
-        /// Token cap per side
-        #[arg(long, default_value_t = crate::bi_encoder::DEFAULT_BI_MAX_LEN)]
-        max_len: usize,
-        /// Write the report JSON to this file as well as stdout
-        #[arg(long, value_name = "FILE")]
-        out: Option<PathBuf>,
+        /// Token cap (defaults to language config or 512)
+        #[arg(long, value_name = "N")]
+        max_len: Option<usize>,
     },
     /// Serve verdicts over a persistent stdio pipe (one request line, one
     /// verdict line, repeated until EOF)
     Serve {
-        /// Token cap per side
-        #[arg(long, default_value_t = crate::bi_encoder::DEFAULT_BI_MAX_LEN)]
-        max_len: usize,
+        /// Token cap per side (defaults to each language's config or 512)
+        #[arg(long, value_name = "N")]
+        max_len: Option<usize>,
     },
-    /// Report the selected device and the loaded checkpoint
+    /// List installed languages, their checkpoints and thresholds
+    Languages,
+    /// Report the selected device and recipe without loading weights
     DeviceInfo,
 }

@@ -6,9 +6,9 @@ Binding repository conventions for `eg-judge` (`engram-judge`): an offline-first
 
 - **Local-First & Zero Outbound Network**:
   - Zero outbound network access, zero background daemons, and zero Python at runtime.
-  - Model weights, tokenizer, and config are loaded strictly from local disk (`--model DIR` or `$EG_JUDGE_MODEL`, defaulting to `~/.engram/judge/model`).
-- **Zero Filesystem Writes (Except `bench --out`)**:
-  - Runtime writes are confined strictly to `src/cli_out.rs` for explicit `bench --out FILE`.
+  - Model weights, tokenizer, and config are loaded strictly from local disk (`--model DIR` or `$EG_ENGRAM_MODELS`, defaulting to `~/.engram/judge/models`).
+- **Zero Filesystem Writes**:
+  - Runtime filesystem writes and deletes are forbidden anywhere in `src/`.
   - Files under `src/` must never reference agent-configuration tokens (`AGENTS.md`, `CLAUDE.md`, `.claude`, `.codex`, `settings.json`, `keychain`, `credentials`, `hook_file`, `pre-commit`). Enforced by [`tests/scripts/write_path_check.sh`](tests/scripts/write_path_check.sh).
 - **Rust & Dependency Discipline**:
   - Maintain MSRV `1.90` (`edition = "2021"`).
@@ -20,13 +20,28 @@ Binding repository conventions for `eg-judge` (`engram-judge`): an offline-first
 
 | Subsystem | Files | Responsibility |
 |---|---|---|
-| CLI & Entrypoint | [`src/cli.rs`](src/cli.rs), [`src/main.rs`](src/main.rs), [`src/run.rs`](src/run.rs), [`src/error.rs`](src/error.rs) | `clap` subcommands (`similarity`, `embed`, `serve`, `bench`, `device-info`), input validation, exit-code mapping |
-| Model & Tokenizer | [`src/model/mod.rs`](src/model/mod.rs), [`src/model/encoder.rs`](src/model/encoder.rs), [`src/model/norm.rs`](src/model/norm.rs), [`src/config.rs`](src/config.rs), [`src/tokenizer.rs`](src/tokenizer.rs) | SafeTensor loading, INT8/INT4 dequantisation, ModernBERT forward pass, BERT-style tokenization |
-| Bi-Encoder & Batch | [`src/bi_encoder.rs`](src/bi_encoder.rs), [`src/batch.rs`](src/batch.rs), [`src/serve.rs`](src/serve.rs), [`src/recipe.rs`](src/recipe.rs) | L2-normalised embeddings, cosine similarity, `syntax_factor`, bounded NDJSON `--stdin` and persistent `serve` loop |
-| Benchmark & Output | [`src/bench.rs`](src/bench.rs), [`src/corpus.rs`](src/corpus.rs), [`src/cli_out.rs`](src/cli_out.rs), [`src/device.rs`](src/device.rs) | Latency percentiles, F1, RSS measurement, Metal/CPU selection |
-| Offline Scripts & Tests | [`scripts/`](scripts/), [`tests/cli.rs`](tests/cli.rs), [`tests/corpus/`](tests/corpus/), [`tests/scripts/`](tests/scripts/) | Offline quantisation/eval scripts, CLI contract tests, static invariant gates |
+| CLI & Entrypoint | [`src/cli.rs`](src/cli.rs), [`src/main.rs`](src/main.rs), [`src/run.rs`](src/run.rs), [`src/error.rs`](src/error.rs), [`src/device.rs`](src/device.rs) | `clap` subcommands (`similarity`, `embed`, `serve`, `languages`, `device-info`), input validation, Metal/CPU selection, exit-code mapping |
+| Model & Tokenizer | [`src/model/mod.rs`](src/model/mod.rs), [`src/model/attention.rs`](src/model/attention.rs), [`src/model/encoder.rs`](src/model/encoder.rs), [`src/model/norm.rs`](src/model/norm.rs), [`src/config.rs`](src/config.rs), [`src/tokenizer.rs`](src/tokenizer.rs) | SafeTensor loading, INT8 dequantisation, lazy INT8 embeddings, chunked Metal SWA SDPA, ModernBERT forward pass, BERT-style tokenization |
+| Bi-Encoder & Batch | [`src/bi_encoder.rs`](src/bi_encoder.rs), [`src/batch.rs`](src/batch.rs), [`src/serve.rs`](src/serve.rs), [`src/recipe.rs`](src/recipe.rs), [`src/languages.rs`](src/languages.rs) | L2-normalised embeddings, cosine similarity, `syntax_factor`, bounded NDJSON `--stdin`, persistent `serve` loop, per-language checkpoint registry |
+| Offline Scripts & Tests | [`scripts/`](scripts/), [`tests/cli.rs`](tests/cli.rs), [`tests/scripts/`](tests/scripts/) | Offline quantisation/eval scripts, CLI contract tests, static invariant gates |
 
-## 3. Verification Commands
+## 3. Comparison Reports (Binding)
+
+- Every report that compares model arms, quantisation levels, or runtime variants must lead with
+  **Python and Rust performance**, then **p50 latency**, **peak RAM**, and **disk size**.
+- Report Python and Rust as separate columns. Never publish a pooled average that hides one of them.
+- Performance columns: Python S1 F1, Python S4 near-miss F1/AUC, Rust S4 near-miss F1/AUC.
+  Name the exact slice and protocol for each number.
+- Report latency as p50 (ms/pair) with the device named, plus p95 when available. Report RAM as
+  peak RSS in MB, disk as the on-disk checkpoint size in MB.
+- Mark an unmeasured cell `not measured`; never infer a latency, RAM, or disk value from a sibling
+  architecture and present it as measured. A derived estimate must say `estimated` and show the basis.
+- Keep the protocol label in the table header. Do not mix arms measured under different threshold
+  or veto settings in one comparison.
+- A cross-arm comparison needs at least Python S1, Rust S4, p50, and disk for every arm listed.
+  If a row misses one of these, drop the row or mark it incomplete instead of publishing it.
+
+## 4. Verification Commands
 
 Run all gates before committing runtime changes:
 

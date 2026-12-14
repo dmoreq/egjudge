@@ -6,10 +6,9 @@
 #   2. a target namespace the token cannot write to,
 #   3. a missing local checkpoint.
 set -euo pipefail
-REPO="${1:?Usage: publish_model.sh <namespace/name> [checkpoint-dir]}"
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-CHECKPOINT="${2:-$ROOT/.models/owl-int4}"
-CARD="$ROOT/MODEL_CARD.md"
+REPO="${1:?Usage: publish_model.sh <namespace/name> <checkpoint-dir> <model-card>}"
+CHECKPOINT="${2:?Usage: publish_model.sh <namespace/name> <checkpoint-dir> <model-card>}"
+CARD="${3:?Usage: publish_model.sh <namespace/name> <checkpoint-dir> <model-card>}"
 
 if [ ! -f "$CHECKPOINT/model.safetensors" ]; then
   echo "no checkpoint at $CHECKPOINT" >&2

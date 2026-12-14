@@ -12,7 +12,10 @@ model-index:
           - {type: f1, value: 0.9592}
 ---
 
-# owl-int4: code clone detection bi-encoder (INT4)
+# owl-int4: code clone detection bi-encoder (INT4, superseded)
+
+> **Superseded**: This legacy INT4 model card requires `engram-judge <= v1.1.2`.
+> Current `v1.1.3+` releases use per-language INT8 checkpoints (`engram/python-6l`, `engram/rust-6l`).
 
 Offline-first INT4-quantised ModernBERT bi-encoder for code duplicate detection. Runs entirely
 locally through [`engram-judge`](https://github.com/dmoreq/engram-judge): no Python, no network,
@@ -81,4 +84,4 @@ attribution below.
   difference; use a token or AST diff for that band.
 - BigCloneBench is Java. Performance on Python, Rust and TypeScript is unmeasured.
 - INT4 reduces the file, not the arithmetic: weights are dequantised at load to the selected
-  `--dtype` (`f32` by default; pass `--dtype f16` for the F16 floor).
+  `--dtype` (`f16` by default; pass `--dtype f32` for reference numerics).
