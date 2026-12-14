@@ -242,6 +242,72 @@ fn unpack_int8(quantised: &Tensor, scale: &Tensor, dtype: DType) -> Result<Tenso
 mod tests {
     use super::*;
 
+    fn tiny_cfg() -> EncoderConfig {
+        EncoderConfig {
+            vocab_size: 3,
+            hidden_size: 2,
+            num_hidden_layers: 0,
+            num_attention_heads: 1,
+            intermediate_size: 4,
+            global_attn_every_n_layers: 1,
+            local_attention: 128,
+            layer_norm_eps: 1e-5,
+            global_rope_theta: None,
+            local_rope_theta: None,
+            rope_parameters: None,
+            cls_token_id: None,
+            sep_token_id: None,
+            layer_types: vec![],
+        }
+    }
+
+    fn builder(q8_shape: (usize, usize), scales: usize) -> VarBuilder<'static> {
+        let device = Device::Cpu;
+        let mut raw = HashMap::new();
+        raw.insert(
+            "embeddings.tok_embeddings.weight.q8".to_string(),
+            Tensor::zeros(q8_shape, DType::U8, &device).unwrap(),
+        );
+        raw.insert(
+            "embeddings.tok_embeddings.weight.scale".to_string(),
+            Tensor::ones(scales, DType::F32, &device).unwrap(),
+        );
+        VarBuilder::from_tensors(raw, DType::F32, &device)
+    }
+
+    #[test]
+    fn int8_embedding_rejects_wrong_row_width() {
+        let vb = builder((3, 4), 3);
+        let err = TokEmbeddings::load(&vb, &tiny_cfg(), "", DType::F32)
+            .err()
+            .expect("wrong row width must fail");
+        assert!(
+            err.to_string()
+                .contains("expected shape (3, 2), got (3, 4)"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn int8_embedding_rejects_wrong_scale_count() {
+        let vb = builder((3, 2), 2);
+        let err = TokEmbeddings::load(&vb, &tiny_cfg(), "", DType::F32)
+            .err()
+            .expect("wrong scale count must fail");
+        assert!(
+            err.to_string()
+                .contains("weight.scale: expected 3 elements, got 2"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn int8_embedding_accepts_exact_dimensions() {
+        let vb = builder((3, 2), 3);
+        let loaded = TokEmbeddings::load(&vb, &tiny_cfg(), "", DType::F32).unwrap();
+        assert!(matches!(loaded, TokEmbeddings::Int8 { .. }));
+    }
+
     #[test]
     fn unpack_int8_recovers_signed_rows() {
         let device = Device::Cpu;
@@ -275,22 +341,7 @@ mod tests {
         )
         .unwrap();
         let vb = VarBuilder::from_tensors(tensors, DType::F32, &device);
-        let cfg = EncoderConfig {
-            vocab_size: 3,
-            hidden_size: 2,
-            num_hidden_layers: 0,
-            num_attention_heads: 1,
-            intermediate_size: 4,
-            global_attn_every_n_layers: 1,
-            local_attention: 128,
-            layer_norm_eps: 1e-5,
-            global_rope_theta: None,
-            local_rope_theta: None,
-            rope_parameters: None,
-            cls_token_id: None,
-            sep_token_id: None,
-            layer_types: vec![],
-        };
+        let cfg = tiny_cfg();
         let emb = TokEmbeddings::load(&vb, &cfg, "", DType::F32).unwrap();
         let ids = Tensor::from_vec(vec![2u32, 0], (1, 2), &device).unwrap();
         let got = emb.forward(&ids).unwrap().squeeze(0).unwrap();
@@ -365,74 +416,5 @@ mod tests {
             narrowed.to_vec2::<f32>().unwrap(),
             exact.to_vec2::<f32>().unwrap()
         );
-    }
-}
-
-#[cfg(test)]
-mod int8_dim_tests {
-    use super::*;
-
-    fn cfg() -> EncoderConfig {
-        EncoderConfig {
-            vocab_size: 3,
-            hidden_size: 2,
-            num_hidden_layers: 0,
-            num_attention_heads: 1,
-            intermediate_size: 4,
-            global_attn_every_n_layers: 1,
-            local_attention: 128,
-            layer_norm_eps: 1e-5,
-            global_rope_theta: None,
-            local_rope_theta: None,
-            rope_parameters: None,
-            cls_token_id: None,
-            sep_token_id: None,
-            layer_types: vec![],
-        }
-    }
-
-    fn builder(q8_shape: (usize, usize), scales: usize) -> VarBuilder<'static> {
-        let device = Device::Cpu;
-        let mut raw = HashMap::new();
-        raw.insert(
-            "embeddings.tok_embeddings.weight.q8".to_string(),
-            Tensor::zeros(q8_shape, DType::U8, &device).unwrap(),
-        );
-        raw.insert(
-            "embeddings.tok_embeddings.weight.scale".to_string(),
-            Tensor::ones(scales, DType::F32, &device).unwrap(),
-        );
-        VarBuilder::from_tensors(raw, DType::F32, &device)
-    }
-
-    #[test]
-    fn int8_embedding_rejects_wrong_row_width() {
-        let vb = builder((3, 4), 3);
-        let err = TokEmbeddings::load(&vb, &cfg(), "", DType::F32)
-            .err()
-            .expect("wrong row width must fail");
-        assert!(
-            err.to_string()
-                .contains("expected shape (3, 2), got (3, 4)"),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn int8_embedding_rejects_wrong_scale_count() {
-        let vb = builder((3, 2), 2);
-        let err = TokEmbeddings::load(&vb, &cfg(), "", DType::F32)
-            .err()
-            .expect("wrong row width must fail");
-        assert!(
-            err.to_string().contains("expected 3 elements, got 2"),
-            "{err}"
-        );
-    }
-
-    #[test]
-    fn int8_embedding_accepts_exact_dimensions() {
-        let vb = builder((3, 2), 3);
-        assert!(TokEmbeddings::load(&vb, &cfg(), "", DType::F32).is_ok());
     }
 }
