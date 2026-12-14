@@ -246,7 +246,8 @@ def collect_python_units(corpora_file: Path, corpus_root: Path, f_repos: set[str
 
 
 def collect_rust_units(corpora_file: Path, corpus_root: Path, f_repos: set[str],
-                       f_raw: set[str], f_norm: set[str]) -> list[dict]:
+                       f_raw: set[str], f_norm: set[str], allow_clone: bool = False) -> list[dict]:
+    from extract_rust import FN_RE, _match_brace
     specs = json.loads(corpora_file.read_text(encoding="utf-8"))["rust"]
     units, seen = [], set()
     for spec in specs:
@@ -254,19 +255,44 @@ def collect_rust_units(corpora_file: Path, corpus_root: Path, f_repos: set[str],
             continue
         base = corpus_root / spec["dir"]
         if not base.is_dir():
-            continue
-        files = source_files(base, spec, ".rs")
-        tindex = build_type_index(files)
-        for item in extract_rust(files, base, type_index=tindex):
-            nh = sha_norm(item.text)
-            if sha_raw(item.text) in f_raw or nh in f_norm or nh in seen:
+            if not allow_clone:
                 continue
-            seen.add(nh)
-            units.append({
-                "repo": spec["repo"], "commit": spec["commit"], "file": item.file,
-                "line": item.line, "qualname": item.qualname, "text": item.text,
-                "tokens": item.tokens, "callees": callees(item.text), "unit": item,
-            })
+            base = bd.ensure_corpus(corpus_root, spec)
+        for path in source_files(base, spec, ".rs"):
+            try:
+                lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            except OSError:
+                continue
+            rel = str(path.relative_to(base))
+            idx = 0
+            while idx < len(lines):
+                stripped = lines[idx].strip()
+                m = FN_RE.match(stripped)
+                if not m:
+                    idx += 1
+                    continue
+                name = m.group("name")
+                if name.startswith("test"):
+                    idx += 1
+                    continue
+                end = _match_brace(lines, idx)
+                if end < 0 or (end - idx + 1) > 80:
+                    idx += 1
+                    continue
+                text = "\n".join(lines[idx : end + 1])
+                idx = end + 1
+                toks = normalized_tokens(text)
+                if not (20 <= len(toks) <= 450):
+                    continue
+                nh = sha_norm(text)
+                if sha_raw(text) in f_raw or nh in f_norm or nh in seen:
+                    continue
+                seen.add(nh)
+                units.append({
+                    "repo": spec["repo"], "commit": spec["commit"], "file": rel,
+                    "line": idx, "qualname": name, "text": text,
+                    "tokens": len(toks), "callees": callees(text), "unit": None,
+                })
     return units
 
 
@@ -331,7 +357,7 @@ def run_smoke(lanes: list[LaneState]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["python-train", "python-dev", "rust-dev"], default="python-train")
+    parser.add_argument("--mode", choices=["python-train", "python-dev", "rust-dev", "rust-train"], default="python-train")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--lanes", default="", help="comma-separated lane names")
     parser.add_argument("--target-rewrites", type=int, default=2000)
@@ -349,11 +375,12 @@ def main() -> int:
         return run_smoke(lanes)
 
     rng = random.Random(args.seed)
-    language = "rust" if args.mode == "rust-dev" else "python"
-    if args.mode == "python-train":
+    language = "rust" if args.mode in ("rust-dev", "rust-train") else "python"
+    if args.mode in ("python-train", "rust-train"):
         corpora_file = REPO / "bench" / "train" / "corpora.json"
         forbidden_dirs = [REPO / "bench" / "datasets", REPO / "bench" / "dev" / "datasets"]
-        out_path = Path(args.out or REPO / ".tmp" / "data" / "rewrites_train.jsonl")
+        default_name = "rewrites_train_rust.jsonl" if language == "rust" else "rewrites_train.jsonl"
+        out_path = Path(args.out or REPO / ".tmp" / "data" / default_name)
     else:
         corpora_file = REPO / "bench" / "dev" / "corpora.json"
         forbidden_dirs = [REPO / "bench" / "datasets"]
@@ -362,9 +389,11 @@ def main() -> int:
 
     f_repos, f_raw, f_norm = load_forbidden(forbidden_dirs)
     corpus_root = REPO / "bench" / ".corpus"
-    units = (collect_rust_units if language == "rust" else collect_python_units)(
-        corpora_file, corpus_root, f_repos, f_raw, f_norm
-    )
+    if language == "rust":
+        units = collect_rust_units(corpora_file, corpus_root, f_repos, f_raw, f_norm,
+                                   allow_clone=(args.mode == "rust-train"))
+    else:
+        units = collect_python_units(corpora_file, corpus_root, f_repos, f_raw, f_norm)
     rng.shuffle(units)
     by_repo: dict[str, list[dict]] = {}
     for u in units:

@@ -292,5 +292,88 @@
       ]
     }
   ],
-  "rust": []
+  "rust": [
+    {
+      "repo": "tokio-rs/tokio",
+      "url": "https://github.com/tokio-rs/tokio.git",
+      "commit": "c0187b1b035d88c25f42d1fc3e60011791ad8196",
+      "license": "MIT",
+      "dir": "tokio",
+      "roots": [
+        "tokio/src"
+      ]
+    },
+    {
+      "repo": "serde-rs/json",
+      "url": "https://github.com/serde-rs/json.git",
+      "commit": "fb0e0849a5f39efdf2847519d762fd130ec9f290",
+      "license": "MIT OR Apache-2.0",
+      "dir": "serde_json",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "hyperium/hyper",
+      "url": "https://github.com/hyperium/hyper.git",
+      "commit": "0b906b2732d44c33dec9974aaef2d3e3d268a0c1",
+      "license": "MIT",
+      "dir": "hyper",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "rayon-rs/rayon",
+      "url": "https://github.com/rayon-rs/rayon.git",
+      "commit": "599425d4a4c64714632817f48496dbc53f656a90",
+      "license": "MIT OR Apache-2.0",
+      "dir": "rayon",
+      "roots": [
+        "rayon-core/src",
+        "src"
+      ]
+    },
+    {
+      "repo": "crossbeam-rs/crossbeam",
+      "url": "https://github.com/crossbeam-rs/crossbeam.git",
+      "commit": "58a39b3e30e02871ac32a0f66969a9af8b2cf8d4",
+      "license": "MIT OR Apache-2.0",
+      "dir": "crossbeam",
+      "roots": [
+        "crossbeam-channel/src",
+        "crossbeam-utils/src"
+      ]
+    },
+    {
+      "repo": "rust-itertools/itertools",
+      "url": "https://github.com/rust-itertools/itertools.git",
+      "commit": "ec8cc6696eaf22977547f38942f46098715de6ff",
+      "license": "MIT OR Apache-2.0",
+      "dir": "itertools",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "petgraph/petgraph",
+      "url": "https://github.com/petgraph/petgraph.git",
+      "commit": "926546ca7a02c4c9d4cc8608ca9fa708816f5db7",
+      "license": "MIT OR Apache-2.0",
+      "dir": "petgraph",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "uuid-rs/uuid",
+      "url": "https://github.com/uuid-rs/uuid.git",
+      "commit": "a6f3723917bc8b40fb740b5a6177514682e24b80",
+      "license": "MIT OR Apache-2.0",
+      "dir": "uuid",
+      "roots": [
+        "src"
+      ]
+    }
+  ]
 }

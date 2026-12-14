@@ -214,13 +214,13 @@ Sao chép nguyên văn khối dưới đây cho agent thực thi ở phiên làm
 
 | Gói | Trạng thái | Bằng chứng |
 | :--- | :--- | :--- |
-| `WP-01` | **Xong** | `bench/scripts/veto.py`, `test_veto.py` (16/16), `audit_s4.py` (Python `80/80` xác minh thực thi, `40/40` veto), `hygiene_check.sh` PASS, veto `40` Python + `14` Rust, `0` false veto trên `226` cặp sạch. |
+| `WP-01` | **Xong** | `bench/scripts/veto.py`, `test_veto.py` (16/16), `audit_s4.py` (Python `80/80` xác minh thực thi, `40/40` veto), `hygiene_check.sh` PASS, veto `40` Python + `10` Rust, `0` false veto trên toàn bộ cặp không phải mutant. |
 | `WP-02` | **Xong một phần** | Tập dev tách repo (`bench/dev/corpora.json`), `repo/raw/normalized = 0/0/0`, ngưỡng fit `python 0.754` / `rust 0.5545`. Rust `S1 F1 0.800 < 0.92` → cổng trượt, đã báo cáo nguyên văn, không nới cổng. |
 | `WP-03` | **Xong phần offline** | `scripts/language_factory.py` (`pairs`/`audit`/`header`), `test_language_factory.py` 7/7, dry-run `746` cặp + audit sạch. Script train: `scripts/train_bi_encoder.py`. |
 | `WP-04` | **Chặn** | Cần ngân sách + credential Kaggle Proxy cho `~2k–5k` rewrite (`KAGGLE_ENV_PATH`). Phần offline đã chạy: `746` cặp, `eval_repo/hash = 0`. |
 | `WP-05` | **Xong một nhánh** | `Opt-0` chạy trên Colab `T4` (30 epoch, 4.0 phút, VRAM `0.54 GB`); `Opt-1..Opt-5` chờ `WP-04`. VM đã dọn sạch, không còn session nào. |
 | `WP-06` | **Xong một phần** | INT8 `--verify` PASS (`max|delta| 0.00492`, cosine `0.99938`), ngưỡng fit trên dev cho `v1` và `v2`. Parity PyTorch F32 vs Rust F16 của checkpoint v2 chưa đo. |
-| `WP-07` | **Xong** | Báo cáo so sánh `400` cặp, tách cột Python/Rust, p50/p95, Peak RSS, Disk, `not measured` cho `Opt-1..Opt-6`. |
+| `WP-07` | **Xong** | Báo cáo so sánh `408` cặp, tách cột Python/Rust, p50/p95, Peak RSS, Disk, `not measured` cho `Opt-1..Opt-6`. |
 | `WP-08` | **Chưa chạy publish** | Docs model card đã cập nhật; **không** chạy `scripts/publish_model.sh` (chờ chủ sở hữu chọn nhánh thắng). |
 
-**Thay đổi so với kế hoạch**: frozen suite được tái lập thành revision `2026-12-14b` (`400` cặp) do thư mục `bench/datasets/` bị ghi đè bởi một lần build sai phạm vi và không thể tái lập từ code hiện tại; mọi số liệu `312` cặp cũ đã bị thu hồi. Composition được ghim tại `bench/suite_plan.json`, hash tại `bench/datasets/SUITE.md`.
+**Thay đổi so với kế hoạch**: frozen suite được tái lập thành revision `2026-12-14b` (`408` cặp, tái lập tất định với `PYTHONHASHSEED=0`) do thư mục `bench/datasets/` bị ghi đè bởi một lần build sai phạm vi và không thể tái lập từ code hiện tại; mọi số liệu `312` cặp cũ đã bị thu hồi. Composition được ghim tại `bench/suite_plan.json`, hash tại `bench/datasets/SUITE.md`.

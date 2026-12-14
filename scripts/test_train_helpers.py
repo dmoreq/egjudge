@@ -26,6 +26,11 @@ def test_alpha_rename_on_raw_vs_header() -> None:
     assert "first" not in renamed and "total" not in renamed, renamed
     assert "v0" in renamed and "v1" in renamed, renamed
 
+    rs = "fn sum_pair(left: i32, right: i32) -> i32 {\n    let total = left + right;\n    total\n}\n"
+    rs_renamed = alpha_rename(rs, "rust")
+    assert "left" not in rs_renamed and "total" not in rs_renamed, rs_renamed
+    assert "v0" in rs_renamed and "v1" in rs_renamed, rs_renamed
+
 
 def test_late_fusion_drop_features() -> None:
     row = {"pair_id": "p1", "score": 0.8, "language": "python"}

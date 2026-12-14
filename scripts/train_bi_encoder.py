@@ -188,8 +188,23 @@ def build_student(teacher, keep_indices: list[int]):
     return student
 
 
-def alpha_rename(text: str) -> str:
+def alpha_rename(text: str, language: str = "python") -> str:
     """Local-variable rename used for the Opt-2 dual view (deterministic)."""
+    if language == "rust":
+        import re
+        names = {m.group(1) for m in re.finditer(r"\blet\s+(?:mut\s+)?(\w+)", text)}
+        brace = text.find("{")
+        head = text[:brace] if brace >= 0 else text
+        inside = re.search(r"\(([^)]*)\)", head)
+        if inside:
+            for part in inside.group(1).split(","):
+                name = part.partition(":")[0].strip().removeprefix("mut ").strip()
+                if name and name not in ("self", "&self", "&mut self"):
+                    names.add(name)
+        out = text
+        for index, name in enumerate(sorted(n for n in names if len(n) > 1)):
+            out = re.sub(rf"\b{re.escape(name)}\b", f"v{index}", out)
+        return out
     import ast
 
     try:
@@ -231,7 +246,8 @@ def snippet_header(text: str, language: str) -> str:
     return code_header(text, language)
 
 
-def export(student, tokenizer, out_dir: Path, threshold: float, source: dict) -> dict:
+def export(student, tokenizer, out_dir: Path, threshold: float, source: dict,
+           language: str = "python") -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
     keep = {name: tensor.detach().to(torch.float32).contiguous()
             for name, tensor in student.state_dict().items() if name.startswith(EXPORT_PATTERNS)}
@@ -259,7 +275,7 @@ def export(student, tokenizer, out_dir: Path, threshold: float, source: dict) ->
     (out_dir / "tokenizer" / "tokenizer.json").write_text(json.dumps(blob), encoding="utf-8")
 
     (out_dir / "lazy.json").write_text(json.dumps({
-        "checkpoint": "engram/python-6l",
+        "checkpoint": f"engram/{language}-6l",
         "encoder": {},
         "head_layers": 0,
         "pooling": "mean",
@@ -281,6 +297,7 @@ def main() -> int:
     parser.add_argument("--train", required=True)
     parser.add_argument("--dev", default="")
     parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--language", choices=["python", "rust"], default="python")
     parser.add_argument("--arm", choices=sorted(ARMS), default="opt0")
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--teacher-steps", type=int, default=800)
@@ -316,11 +333,11 @@ def main() -> int:
     log(f"teacher init {args.teacher}: {sum(p.numel() for p in teacher.parameters())/1e6:.1f}M, "
         f"{teacher.config.num_hidden_layers}L, hidden {teacher.config.hidden_size}")
 
-    pairs = load_pairs(Path(args.train))
+    pairs = load_pairs(Path(args.train), language=args.language)
     random.shuffle(pairs)
     holdout_n = max(1, int(len(pairs) * args.holdout))
     holdout, train_rows = pairs[:holdout_n], pairs[holdout_n:]
-    dev_rows = load_pairs(Path(args.dev)) if args.dev else []
+    dev_rows = load_pairs(Path(args.dev), language=args.language) if args.dev else []
     log(f"arm={args.arm} max_len={max_len} train={len(train_rows)} holdout={len(holdout)} "
         f"dev={len(dev_rows)} positives={sum(r['label'] for r in train_rows)}")
 
@@ -388,7 +405,7 @@ def main() -> int:
                 loss = contrastive + bounded_hinge(cosine, labels)
                 if arm["dual_view"]:
                     # Alpha-rename on raw code before any header prefix so ast.parse never fails.
-                    renamed = [alpha_rename(r["a"]) for r in rows]
+                    renamed = [alpha_rename(r["a"], r["language"]) for r in rows]
                     zr = encode_batch(model, renamed)
                     loss = loss + (1.0 - (za * zr).sum(dim=-1)).mean()
                 if soft_targets:
@@ -399,9 +416,13 @@ def main() -> int:
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            # A skipped optimizer step (inf/nan gradients) must not advance the
+            # schedule either, so the LR only moves when the step really happened.
+            scale_before = scaler.get_scale()
             scaler.step(optimizer)
             scaler.update()
-            scheduler.step()
+            if scaler.get_scale() >= scale_before:
+                scheduler.step()
             step += 1
             recent.append(loss.detach().item())
             now = time.time()
@@ -480,7 +501,7 @@ def main() -> int:
         "margin_cap": args.margin_cap,
         "seed": args.seed,
     }
-    info = export(student, tokenizer, Path(args.out_dir), args.threshold, meta)
+    info = export(student, tokenizer, Path(args.out_dir), args.threshold, meta, language=args.language)
     log(f"exported {info['tensors']} tensors to {args.out_dir}")
     return 0
 

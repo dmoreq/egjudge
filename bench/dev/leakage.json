@@ -17,13 +17,17 @@
       "normalized_hash_collisions": 0
     },
     "rust": {
-      "candidate_pairs": 164,
+      "candidate_pairs": 264,
       "frozen_pairs": 89,
       "candidate_repos": [
         "BurntSushi/memchr",
         "hyperium/http",
+        "rust-lang/hashbrown",
+        "rust-lang/log",
         "rust-lang/regex",
-        "tokio-rs/bytes"
+        "serde-rs/serde",
+        "tokio-rs/bytes",
+        "tokio-rs/tracing"
       ],
       "frozen_repos": [
         "BurntSushi/ripgrep",
