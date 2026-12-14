@@ -282,3 +282,41 @@ Rules:
 Return: commit hashes, per-WP independent peer-review verdicts, files modified/created, and exact
 test/gate outputs.
 ```
+
+---
+
+## 9. Execution Record (`v1.1.5`, `2026-12-14`)
+
+Baseline `13615c7` (v1.1.4) -> release candidate `93205d0` (v1.1.5). Queue `WP-01`..`WP-08` executed; `WP-06` was benchmark-gated and rejected.
+
+| WP | Commit | Outcome | Verification |
+| :--- | :--- | :--- | :--- |
+| docs | `d9935ae` | Pre-existing doc consolidation committed first, as required | `git status` clean before `WP-01` |
+| `WP-01` | `119f591`, `758b6fc` | Embedded `truncation`/`padding` cleared; `tokenizer_config.json` read via `read_regular_capped`, errors mapped to `Error::Model` | `cargo test --locked --test tokenizer` -> 5 passed; reverting the patch -> 3 failed (`12 != 6` ids, `exceeds`, `regular file`) |
+| `WP-02` | `17c9ac2`, `d589411` | `device-info` reports `recipe_threshold` (registry-or-recipe) plus `effective_threshold`, both rounded to 4 decimals via `languages::round_threshold`; Open Decision #1 option (a) | `--test cli device_info` -> 2 passed; parent commit prints `recipe_threshold: null` |
+| `WP-03` | `fe5fa55`, `9f812a2` | INT8 `q8`/`scale` dims validated at load with expected vs actual shape; tests folded into `model::tests` | `cargo test --locked model::tests` -> 10 passed; guard removed -> 2 failed |
+| `WP-04` | `bbbe6db`, `8bbe6a5` | RoPE moved verbatim to `src/model/rope.rs`; module stays private (`mod rope;`) | `encoder.rs` `499` -> `377` LOC, `rope.rs` `131`; `cargo test --locked model::` -> 16 passed, no test logic changed |
+| `WP-05` | `239566f` | `tests/e2e_synthetic.rs` (456 LOC): deterministic F16 + per-row INT8 checkpoints, `similarity`/`embed`/`serve` end-to-end | `cargo test --locked --test e2e_synthetic` -> 4 passed |
+| `WP-06` | not committed | **Rejected by the benchmark gate.** | 252 pairs, Metal, `--max-len 2048`: similarities bit-identical (`max \\|delta\\| = 0.0`), but p50 `66.6 -> 69.5` ms and p95 `107.2 -> 113.0` ms. Dropping only the per-block `contiguous()` was neutral (`66.5` vs `66.5` ms) with no gain, so `src/model/attention.rs` ships unchanged. |
+| `WP-07` | `9c0c66e`, `080e045` | `serve --max-loaded` (default 2, `0` -> exit 1), `--warmup`, strict UTF-8 lines; serve tests split into `tests/serve.rs` to stay under the 500-LOC cap | `--test serve` -> 4 passed, `--test e2e_synthetic` -> 6 passed; reverting `src/{cli,run,serve}.rs` -> 3 serve tests failed |
+| `WP-08` | `62ca373` | `scripts/quantize.py` (renamed), `.models/owl` default dropped, `GROUP` documented, `--verify` round-trip report with a `0.99` cosine floor | `python3 -m py_compile scripts/quantize.py` PASS; torch is absent locally, so `--verify` was not executed against a real checkpoint |
+| release | `93205d0` | `1.1.5` version bump, `CHANGELOG` `[1.1.5]`, `AGENTS.md`/`README` layout rows | see gates below |
+
+### 9.1 Final gate suite
+
+```text
+cargo fmt --all -- --check                      PASS
+cargo clippy --all-targets -- -D warnings       PASS
+cargo test --locked                             47 lib + 18 cli + 6 e2e + 4 serve + 5 tokenizer = 80 passed, 0 failed
+bash tests/scripts/allowlist_check.sh Cargo.lock PASS
+bash tests/scripts/write_path_check.sh          PASS
+bash tests/scripts/hygiene_check.sh             PASS
+```
+
+Observed exit codes on the release binary: `0` (ok), `1` (malformed input and `serve --max-loaded 0`), `2` (clap usage), `6` (missing checkpoint).
+
+### 9.2 Deviations from the plan
+
+1. **`WP-01`/`WP-02` test location.** `tests/scripts/write_path_check.sh` scans every `src/**/*.rs` line for filesystem-write primitives without a `cfg(test)` exemption, so temp-fixture tests cannot live in `src/`. `WP-01` tests ship in `tests/tokenizer.rs` (public API only).
+2. **Peer-review cadence.** Reviews were dispatched per package on the committed diff; independent file sets were reviewed in parallel instead of strictly serializing, and every Critical/Important finding was resolved before the release commit (`758b6fc`, `d589411`, `9f812a2`, `8bbe6a5`). `WP-06` review was replaced by its own benchmark gate.
+3. **`WP-05` file size.** The synthetic suite is `456` LOC in one file, so `tests/cli.rs` stayed at `430` and serve cases moved to `tests/serve.rs`.
