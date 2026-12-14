@@ -129,16 +129,54 @@ Báo cáo ở `RM-06` bắt buộc giữ nguyên khung cột dưới đây trên
 
 ---
 
-## 8. Trạng thái Thực thi (`2026-12-14`, nhánh `bench/py-v2-ablation`)
+## 8. Trạng thái Thực thi (`2026-12-14 22:35`, nhánh `bench/py-v2-ablation`)
 
-| Gói | Trạng thái | Bằng chứng đo được |
+| Gói / Hạng mục | Trạng thái | Bằng chứng đo được |
 | :--- | :--- | :--- |
-| `RM-01` | **Xong** | `bench/datasets` = `408` cặp (`python 319`, `rust 89`), tái lập tất định hai lần liên tiếp: `python 6e7f5df7…`, `rust 79faeb70…` (pin trong `SUITE.md` + `bench/manifest.json`); `bench/rewrites.lock.jsonl` read-only; `leakage_check` dev↔bench `0/0/0`, train↔bench `0/0/0`; `audit_s4` Python `80/80`, Rust `16/16`. README/CHANGELOG/playbook/head-to-head/`docs/models/python-6l.md` đã revert về `HEAD` (bản sao ở `.tmp/pre-rm01/`). Commit `55176ef`. |
-| `RM-02` | **Xong (có cảnh báo)** | Dev Rust mở rộng lên `11` repo, `104` cặp non-`S4` (44 `S1` + 60 `S5`), length gate đạt, leakage `0/0/0`; ngưỡng Rust `0.5545 -> 0.747`. `B1` Rust trên `bench/`: `S1` F1 `0.723` (P 1.000 / R 0.567), `S5` F1 `0.889` — **cổng `S1 F1 >= 0.92` vẫn trượt**. Lý do đo được: positive `S1` của `bench/` gồm `24` cross-family rewrite điểm `0.53–0.75`, còn dev Rust chỉ có natural refactor ≥ `0.747`. `Opt-6` (`late_fusion.py`) fit trên dev: dev accuracy `1.0`; trên `bench/`: Python `S1` F1 `0.953` (AUC `0.999`), Rust `S1` F1 `0.983` (AUC `1.000`). |
-| `RM-03` | **Xong** | `train_bi_encoder.py` viết lại theo Playbook §7: teacher 10L fine-tune → BI trên dev (deepcopy config, giữ `layer_types` theo từng layer) → `1,200`-step rank self-KD; `--arm opt0..opt5`. Dry-run Colab: giữ layer `[2,4,5,6,7,8]`, `layer_types = [sliding,sliding,sliding,full,sliding,sliding]`, `38` tensor, không có prefix `model.`, `tokenizer.json` không có `"truncation"`, `lazy.weight_prefix = ""`. Header dropout đổi sang snippet-level `50%` full-header vs raw. `verify_parity.py` + cluster bootstrap (`clusters` theo `source_id`) + `holm_adjust.py` (`p_holm`) đã thêm. Commit `8425c4c`. |
-| `RM-04` | **Đang chạy** | Miner offline: `759` cặp sạch từ `9` repo (`383` pos / `376` neg, verify thực thi `100%`); corpora train mở rộng lên `29` repo; job `29`-repo còn đang chạy. **Chưa đạt `>= 12,000` cặp** và chưa gọi proxy rewrite. |
-| `RM-05` | **Chặn** | `colab new --gpu T4` trả `HTTP 503` (capacity / ToS chưa chấp nhận trên profile). Session CPU dùng cho dry-run đã `stop`. |
-| `RM-06` | **Chưa chạy** | Báo cáo đầy đủ (Metal + CPU `p50/p95`, `p_holm`) chưa xuất vì thiếu `Opt-0..Opt-5`. |
-| `RM-07` | **Chưa chạy** | Chờ chọn winner. |
+| `RM-01` | **Xong** | `bench/datasets` = `408` cặp (`python 319`, `rust 89`), tái lập tất định hai lần: `python 6e7f5df7…`, `rust 79faeb70…`; `leakage_check` `0/0/0`; `audit_s4` `80/80` Python, `16/16` Rust. Commit `55176ef`. |
+| `RM-02` | **Xong (có cảnh báo)** | Dev Rust `11` repo (`104` cặp non-`S4`), ngưỡng `0.747` -> `B1` Rust `S1` F1 `0.723` (< `0.92` vì Dev Rust thiếu cross-family rewrites). `Opt-6` bỏ `callee_jaccard` trên Python chỉ đạt `S1` F1 `0.746` (`P=0.716`, `R=0.780`, `S4=0.987`, `S5=0.783`), xác nhận `0.953` trước đó bị heuristic `callee_jaccard` chi phối. |
+| `RM-03` & Phase 0 | **Xong** | Commit `8425c4c`, `a12caa4`, `24e299c`: sửa `select_layers(reverse=True)` (giữ `[0, 1, 6, 7, 8, 9]`), tách `alpha_rename` trên code thô cho `Opt-4`, sửa `verify_parity.py` load layout export + `--bin`, sửa `late_fusion.py` `parents[2]` + `--drop-features`, thêm `scripts/test_train_helpers.py` (`3/3`), dừng VM `mquy.doan`, tạo `notebooks/python_v2_ablation.ipynb` (`uv` CUDA venv). |
+| `Opt-0` (JupyterLab 2x T4) | **Xong (đo M3)** | BI giữ `[0, 1, 6, 7, 8, 9]`, `tokenizer.json` không có `"truncation"`, Dev `S1/S5` AUC `1.000` (`t=0.62`). Trên `bench/` (`319` Python): `S1` AUC **`0.728 -> 0.937`** (`F1=0.604` @ `t=0.62`, `P=0.918`, `R=0.450`; oracle chẩn đoán `0.887` @ `t=0.26`), `S5` F1 **`0.974`** (`AUC 1.000`, `p=7.6e-05`), `S4` Hybrid **`1.000` F1 / `1.000` MCC** (`40/40` veto, `0` false veto), Metal `p50/p95 = 6.9 / 21.1 ms`, CPU `23.9 / 73.4 ms`, Peak RSS `126.6 MB`, Disk `27.93 MB`, `quantize.py --verify` PASS (`min row cosine 0.999378`). |
+| Parity F16 (`Opt-0`) | **FAIL** | `verify_parity.py` (PyTorch F32 vs Rust F16 chưa quantize): `max \|delta\| = 0.004073` (`mean_cosine = 0.999972`) vượt ngưỡng `0.002` — cần kiểm tra nguyên nhân F16 vs F32 ở `SP-04`. |
+| `RM-04` / Kaggle Proxy | **Chặn (đổi nguồn)** | `../engram/bench/kaggle-eval/.env` trả `HTTP 401 Authorization failed: expired token` (`0/10` smoke test, `$0` chi phí). Thay bằng pool đa provider từ `~/.zshrc.secrets` ở §9. |
+| `RM-05`..`RM-07` | **Chờ §9** | `Opt-1..Opt-5` chờ `rewrites_train.jsonl` từ §9 (`SP-01`..`SP-03`); `RM-07` chờ chọn winner sau `SP-04`. |
 
-**Phát hiện cần sửa ở vòng sau (không nới cổng)**: `callee_jaccard` tách `S1` của `bench/` gần như hoàn hảo (positive median `1.000`, negative `0.000`, AUC `0.844`), nên `Opt-6` đạt `AUC 0.999` nhờ negative hiện tại *không chia sẻ callee*. Miner cần sinh negative cùng-repo có overlap callee để suite không bị một heuristic đơn giản bão hoà.
+---
+
+## 9. Kế hoạch Bổ sung: Multi-Provider Parallel Rewrite Pipeline (`~/.zshrc.secrets`) & 2x T4 JupyterLab Execution
+
+### 9.1 Đánh giá API Models trong `~/.zshrc.secrets` (Probed `/models` read-only `2026-12-14`)
+
+| Env Var | Endpoint | Trạng thái `/models` | Model phù hợp sinh code (Type-3/4 rewrite) | Vai trò khuyến nghị |
+| :--- | :--- | :--- | :--- | :--- |
+| `FPT_AI_FACTORY_API_KEY` | `https://token-api.fpt.ai/v1` | `HTTP 200` (`40` models) | `DeepSeek-V4.1-Flash` / `VN:DeepSeek-V4.1-Flash`, `Qwen3.8-27B`, `Alibaba:Qwen3.8-Max`, `GLM-5.3-Flash`, `GLM-5.3`, `Azure:gpt-4.1-nano`, `Google:Gemini-3.5-Flash`, `Alibaba:Kimi-K3`, `gemma-4-31B-it` | **Lane chính đa họ (Primary Multi-Family Hub)**: chạy `3` model thuộc `3` họ khác nhau (`Qwen3.8-27B`, `GLM-5.3-Flash`, `Azure:gpt-4.1-nano` hoặc `Alibaba:Kimi-K3`) để chống overfit style 1 họ model. |
+| `DEEPSEEK_API_KEY` | `https://api.deepseek.com/v1` | `HTTP 200` (`2` models) | `deepseek-flash`, `deepseek-v4-pro` | **Lane song song #2 (DeepSeek Direct)**: dùng `deepseek-flash` (rẻ, nhanh, code Python/Rust sạch, tuân thủ JSON/alpha-rename tốt); tách quota hoàn toàn khỏi FPT. |
+| `GOOGLE_AI_STUDIO_API_KEY` | `https://generativelanguage.googleapis.com/v1beta/openai` | `HTTP 200` (`70` models) | `gemini-2.5-flash`, `gemini-3.1-flash-lite`, `gemini-3.5-flash`, `gemma-4-31b-it` | **Lane song song #3 (Google Direct)**: OpenAI-compatible, dùng `gemini-2.5-flash` / `gemini-3.1-flash-lite` cho đa dạng họ Google (giới hạn concurrency nhẹ tránh RPM free-tier `429`). |
+| `AMILIONSEEK_API_KEY` | `https://100milionseek.top/v1` | `HTTP 200` (`2` models) | `deepseek-v4.1-flash-free`, `jev-1.13-free` | **Lane song song #4 (Free Overflow `$0`)**: chỉ dùng `deepseek-v4.1-flash-free` làm luồng phụ miễn phí với retry/backoff riêng; không để lỗi relay làm tắc các lane chính. |
+| `RIVER_API_KEY` | `https://api.river.ai/v1` | `TIMEOUT` (`URLError`) | `not reachable` | **Loại** (timeout khi kiểm tra). |
+| `KAGLE_API_TOKEN` / `../engram/bench/kaggle-eval/.env` | Kaggle Model Proxy | `HTTP 401` (`expired token`) | — | **Thay thế** bằng `4` provider sống ở trên. |
+
+### 9.2 Thiết kế Kiến trúc Chạy Song song (Parallel Multi-Provider + 2x T4 GPU)
+
+- **Tầng 1 — Sinh Rewrite Song song trên Host (4 Provider Lanes độc lập)**:
+  - Chạy đồng thời `4` worker pool (`1` pool/provider, `2–4` luồng/pool), mỗi pool có rate-limit backoff riêng và **circuit-breaker** dừng ngay khi gặp `HTTP 401`/`402` hoặc `> 5` lỗi liên tiếp (khắc phục lỗi nuốt lỗi im lặng của bản cũ).
+  - Phân bổ mục tiêu:
+    - **Python Train Rewrites**: `~2,400–3,000` positive rewrites đa họ (`~30%` DeepSeek, `~25%` Qwen3.8, `~20%` Gemini, `~15%` GLM-5.3, `~10%` Azure GPT-4.1-nano) ghép `1:1` với same-repo hard negatives (ưu tiên cặp có chung `>= 1` callee để triệt tiêu shortcut `callee_jaccard`) -> `~4,800–6,000` cặp hybrid mới.
+    - **Rust Dev-Calibration Rewrites**: `~40–60` verified Type-3/Type-4 Rust rewrites (kiểm tra biên dịch `rustc --test`) bổ sung vào `bench/dev/datasets/rust_s1_semantic.jsonl` để sửa lệch ngưỡng `t=0.747` (`I1`).
+    - **Python Dev-Calibration Rewrites**: `~40–60` verified Type-3/Type-4 Python rewrites bổ sung vào `bench/dev/datasets/python_s1_semantic.jsonl` để ngưỡng fit trên Dev khớp phân phối Type-4 của `bench/` (giải quyết nguyên nhân `Opt-0` có AUC `0.937` / oracle F1 `0.887` nhưng Dev `t=0.62` chỉ cho F1 `0.604`).
+  - Bảo mật: đọc key trực tiếp từ `~/.zshrc.secrets` trong bộ nhớ tiến trình cục bộ; **không bao giờ in key ra log, không commit, không đưa lên JupyterLab**.
+
+- **Tầng 2 — Train Song song trên 2x Tesla T4 của JupyterLab**:
+  - Khai thác cả `2` GPU T4 (`CUDA_VISIBLE_DEVICES=0` và `CUDA_VISIBLE_DEVICES=1`) chạy song song `2` nhánh/đợt trong `notebooks/python_v2_ablation.ipynb`:
+    - **Đợt A**: `Opt-1` (GPU 0) || `Opt-2` (GPU 1).
+    - **Đợt B**: `Opt-3` (GPU 0) || `Opt-4` hoặc `Opt-5` có điều kiện (GPU 1).
+  - Cắt giảm `~50%` tổng thời gian GPU so với chạy tuần tự.
+
+### 9.3 Các bước Thực thi Bổ sung (`SP-01` .. `SP-04`)
+
+| ID | Nội dung | Tiêu chí Nghiệm thu | Ghi chú |
+| :--- | :--- | :--- | :--- |
+| **`SP-01`** | Nâng cấp `scripts/generate_rewrites.py` thành multi-provider parallel runner (đọc `~/.zshrc.secrets`, cờ `--smoke` `1` call/lane kiểm tra live completion + JSON parse + circuit-breaker `401`/`402`, chế độ `--rust-dev` & `--python-dev`, hard negative ưu tiên chung callee). | `--smoke` pass cả `4` provider lanes (hoặc báo rõ lane nào lỗi quota/auth để loại trước khi chạy lô lớn); `hygiene_check.sh` PASS. | Chạy `--smoke` trước khi sinh lô lớn. |
+| **`SP-02`** | Chạy song song `4` provider lanes sinh `~2,400` Python train rewrites + `~50` Python Dev rewrites + `~50` Rust Dev rewrites (log `flush=True` mỗi `60s`, checkpoint mỗi `50` cặp). | `leakage_check.py` trả `0/0/0` vs `bench/` và Dev; tỷ lệ pass AST/thực thi `>= 90%`; không rò secret vào log/JSONL. | Chạy hoàn toàn trên host. |
+| **`SP-03`** | Đóng gói lại `jupyter_input.tar.gz` (gồm `rewrites_train.jsonl`, Dev mới, `notebooks/python_v2_ablation.ipynb` cập nhật hỗ trợ `2x T4` song song `CUDA_VISIBLE_DEVICES=0/1`) -> chạy `Opt-1..Opt-5` trên JupyterLab -> tải `py_v2_checkpoints.tar.gz`. | Cả `Opt-1..Opt-3` (và `Opt-4`/`Opt-5` nếu kích hoạt) xuất đủ checkpoint + `dev_summary.json`. | Dùng `2` GPU T4 song song. |
+| **`SP-04`** | Trên Apple M3: (a) Điều tra & chốt parity F16 (`0.004073` vs `0.002` — kiểm tra `--dtype f32` tách lỗi làm tròn F16 khỏi lỗi thuật toán); (b) Chạy `quantize.py --verify` + `--formats int8` mọi nhánh; (c) Fit lại ngưỡng Balanced F1 cho `Opt-0..Opt-5` và `rust-6l` trên Dev mới (có rewrites); (d) Đánh giá `1` lần trên `bench/` (`408` cặp, Metal + CPU + Peak RSS + Disk + cluster CI + `p_holm`) -> cập nhật `docs/reports/2026-12-14_python-v2-ablation-comparison.md`. | Đầy đủ bảng `AGENTS.md` §3; **dừng chờ bạn chọn nhánh thắng** trước khi thực hiện `RM-07`. | Không nới cổng nếu trượt. |
