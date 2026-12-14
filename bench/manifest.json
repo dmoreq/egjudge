@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14T09:08:02.709027+00:00",
+  "generated_at": "2026-12-14T10:09:19.476217+00:00",
   "corpora": {
     "python": [
       {
@@ -123,7 +123,31 @@
       "py:requests:src/requests/utils.py:475",
       "py:cattrs:src/cattrs/gen/_generics.py:8",
       "py:requests:src/requests/utils.py:511",
-      "py:cattrs:src/cattrs/gen/_lc.py:6"
+      "py:cattrs:src/cattrs/gen/_lc.py:6",
+      "py:requests:src/requests/utils.py:522",
+      "py:cattrs:src/cattrs/gen/_shared.py:17",
+      "py:requests:src/requests/utils.py:547",
+      "py:cattrs:src/cattrs/gen/typeddicts.py:567",
+      "py:requests:src/requests/utils.py:594",
+      "py:cattrs:src/cattrs/literals.py:9",
+      "py:requests:src/requests/utils.py:621",
+      "py:cattrs:src/cattrs/preconf/__init__.py:45",
+      "py:requests:src/requests/utils.py:680",
+      "py:cattrs:src/cattrs/sentinels.py:16",
+      "py:requests:src/requests/utils.py:704",
+      "py:cattrs:src/cattrs/sentinels.py:57",
+      "py:requests:src/requests/utils.py:752",
+      "py:cattrs:src/cattrs/strategies/_subclasses.py:15",
+      "py:requests:src/requests/utils.py:763",
+      "py:cattrs:src/cattrs/strategies/_subclasses.py:27",
+      "py:requests:src/requests/utils.py:873",
+      "py:cattrs:src/cattrs/strategies/_subclasses.py:35",
+      "py:requests:src/requests/utils.py:885",
+      "py:cattrs:src/cattrs/strategies/_unions.py:18",
+      "py:requests:src/requests/utils.py:942",
+      "py:cattrs:src/cattrs/v.py:14",
+      "py:requests:src/requests/utils.py:951",
+      "py:requests:src/requests/utils.py:965"
     ],
     "rust": [
       "rs:ripgrep:crates/ignore/src/gitignore.rs:336",
@@ -139,7 +163,7 @@
       "rs:clap:clap_derive/src/utils/doc_comments.rs:109"
     ]
   },
-  "llm_calls": 115,
+  "llm_calls": 0,
   "spend": {
     "daily_usd": 0.0,
     "monthly_usd": 0.0
@@ -147,23 +171,19 @@
   "slices": {
     "python": {
       "counts": {
-        "s1_semantic": 112,
+        "s1_semantic": 200,
         "s4_near_miss": 80,
         "s5_boilerplate": 39
       },
-      "sha256": "2d3161af23b75c4d67717ef744d9f47abd6c030555e99a01217f6171eb459a56",
-      "auc_abs_diff": 0.4909,
-      "auc_min_max": 0.5033
+      "sha256": "6e7f5df7edc8cc940726436fffb59347afeb8a80249440f1a8b6b762a638dc34"
     },
     "rust": {
       "counts": {
         "s1_semantic": 60,
-        "s4_near_miss": 20,
+        "s4_near_miss": 16,
         "s5_boilerplate": 13
       },
-      "sha256": "51c4d74becc4ae8ea7dd0bc2dff40a0cf24a3834ca567f1fab41d8bb8ac4df4f",
-      "auc_abs_diff": 0.5,
-      "auc_min_max": 0.5217
+      "sha256": "79faeb70161008b8679de601dc5787339321c7fedd0ab741fa7db2e1efcbb533"
     }
   },
   "protocol_deviations": {
@@ -215,20 +235,24 @@
     }
   },
   "leakage_audit": {
-    "reference_files": 123,
+    "reference_files": 124,
     "reference_roots": [
-      "/Users/quy.doan/Workspace/personal/engram-judge/tests",
-      "/Users/quy.doan/Workspace/personal/engram-judge/scripts",
-      "/Users/quy.doan/Workspace/personal/engram-judge/docs",
-      "/Users/quy.doan/Workspace/personal/engram/bench/kaggle-eval/groundtruth",
-      "/Users/quy.doan/Workspace/personal/engram/bench/corpus",
-      "/Users/quy.doan/Workspace/personal/engram/tests"
+      "engram-judge/tests",
+      "engram-judge/scripts",
+      "engram-judge/docs",
+      "engram/bench/kaggle-eval/groundtruth",
+      "engram/bench/corpus",
+      "engram/tests"
     ],
-    "checked_pair_sides": 648,
+    "checked_pair_sides": 816,
     "raw_sha256_collisions": 0,
     "normalized_token_hash_collisions": 0,
     "label_conflicts": 0,
     "collision_pair_ids": [],
     "label_conflict_pair_ids": []
-  }
+  },
+  "suite_revision": "2026-12-14b",
+  "composition": "bench/suite_plan.json",
+  "rewrite_lock": "bench/rewrites.lock.jsonl",
+  "rebuild": "PYTHONHASHSEED=0 python3 bench/scripts/build_datasets.py --overwrite --plan-file bench/suite_plan.json --rewrite-cache bench/rewrites.lock.jsonl --max-llm-calls 0"
 }

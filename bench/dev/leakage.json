@@ -2,7 +2,7 @@
   "languages": {
     "python": {
       "candidate_pairs": 158,
-      "frozen_pairs": 311,
+      "frozen_pairs": 319,
       "candidate_repos": [
         "pallets/click",
         "pallets/itsdangerous",

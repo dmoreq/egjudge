@@ -26,7 +26,15 @@ BENCH = HERE.parent
 RESULTS = BENCH / "results"
 # Proxy credentials and the Kaggle CLI stay outside the repo. The LLM arms read
 # them from the environment, so the judge arms run on a clean checkout.
-ENV_PATH = Path(os.environ.get("KAGGLE_ENV_PATH", Path.home() / ".config" / "engram" / "kaggle-eval.env"))
+def _env_candidates() -> list[Path]:
+    override = os.environ.get("KAGGLE_ENV_PATH")
+    candidates = [Path(override)] if override else []
+    candidates.append(Path.home() / ".config" / "engram" / "kaggle-eval.env")
+    candidates.append(Path(__file__).resolve().parents[2].parent / "engram" / "bench" / "kaggle-eval" / ".env")
+    return [c.resolve() for c in candidates]
+
+
+ENV_PATH = next((c for c in _env_candidates() if c.is_file()), _env_candidates()[-1])
 KAGGLE_BIN = Path(os.environ.get("KAGGLE_BIN", "kaggle"))
 MODEL_ROOT = Path(os.environ.get("EG_ENGRAM_MODELS", Path.home() / ".engram" / "judge" / "models"))
 

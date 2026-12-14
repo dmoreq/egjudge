@@ -45,7 +45,7 @@ def _env_candidates() -> list[Path]:
     override = os.environ.get("KAGGLE_ENV_PATH")
     candidates = [Path(override)] if override else []
     candidates.append(Path.home() / ".config" / "engram" / "kaggle-eval.env")
-    candidates.append(Path(__file__).resolve().parents[3] / ".." / "engram" / "bench" / "kaggle-eval" / ".env")
+    candidates.append(Path(__file__).resolve().parents[2].parent / "engram" / "bench" / "kaggle-eval" / ".env")
     return [c.resolve() for c in candidates]
 
 
@@ -569,6 +569,15 @@ def _reference_roots() -> list[Path]:
     ]
 
 
+def _root_label(root: Path) -> str:
+    """Repo-relative label; absolute workstation paths never enter the manifest."""
+    parts = root.parts
+    for name in ("engram-judge", "engram"):
+        if name in parts:
+            return "/".join(parts[parts.index(name):])
+    return root.name
+
+
 def _json_strings(value: object, out: list[str]) -> None:
     if isinstance(value, str):
         if len(value) >= 40:
@@ -643,7 +652,7 @@ def leakage_audit(rows: list[dict]) -> dict:
                 norm_hits.append(row["pair_id"])
     return {
         "reference_files": len(files),
-        "reference_roots": [str(root) for root in _reference_roots() if root.is_dir()],
+        "reference_roots": [_root_label(root) for root in _reference_roots() if root.is_dir()],
         "checked_pair_sides": checked,
         "raw_sha256_collisions": len(raw_hits),
         "normalized_token_hash_collisions": len(norm_hits),
@@ -664,12 +673,19 @@ def main() -> int:
     parser.add_argument("--max-llm-calls", type=int, default=400)
     parser.add_argument("--plan-file", default="",
                         help="JSON {language: plan} overriding the bench slice sizes")
+    parser.add_argument("--rewrite-cache", default=str(RESULTS / "rewrites.jsonl"),
+                        help="JSONL of accepted cross-family rewrites; read-only when it is a lock file")
     parser.add_argument("--overwrite", action="store_true",
                         help="allow writing into a directory that already holds a dataset")
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args()
+    # Resolve every CLI path before the probe-cwd change below, so a relative
+    # --plan-file / --corpora-file still resolves against the caller's directory.
     root = Path(args.corpus_root).resolve()
     out_dir = Path(args.datasets_dir).resolve()
+    plan_file = Path(args.plan_file).resolve() if args.plan_file else None
+    corpora_file = Path(args.corpora_file).resolve() if args.corpora_file else None
+    rewrite_cache = Path(args.rewrite_cache).resolve()
     # Probes call corpus functions with fabricated arguments; some of them create
     # files relative to the working directory. Run from a scratch directory so the
     # repository never collects stray zero-byte artifacts.
@@ -679,7 +695,7 @@ def main() -> int:
 
     if any(out_dir.glob("*_all.jsonl")) and not args.overwrite:
         raise SystemExit(f"{out_dir} already holds a dataset; pass --overwrite to replace it")
-    specs = json.loads(Path(args.corpora_file).read_text(encoding="utf-8")) if args.corpora_file else CORPORA
+    specs = json.loads(corpora_file.read_text(encoding="utf-8")) if corpora_file else CORPORA
     RESULTS.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
@@ -695,8 +711,8 @@ def main() -> int:
         "rust": {"s1": 60, "natural": 11, "fams": {"anthropic": 11, "google": 11, "openai": 11},
                   "s4_mutants": 24, "s4_controls": 24, "s5": 10},
     }
-    if args.plan_file:
-        override = json.loads(Path(args.plan_file).read_text(encoding="utf-8"))
+    if plan_file:
+        override = json.loads(plan_file.read_text(encoding="utf-8"))
         for language, plan in override.items():
             if language.startswith("_") or not isinstance(plan, dict):
                 continue
@@ -786,7 +802,7 @@ def main() -> int:
             used_pairs.add(key)
             assignments.append((family, source))
 
-        cache_path = RESULTS / "rewrites.jsonl"
+        cache_path = rewrite_cache
         cache: dict[str, str] = {}
         if cache_path.is_file():
             for line in cache_path.read_text(encoding="utf-8").splitlines():
@@ -795,6 +811,26 @@ def main() -> int:
                 rec = json.loads(line)
                 if rec.get("code"):
                     cache[f"{rec['language']}|{rec['source_id']}|{rec['family']}"] = rec["code"]
+
+        if proxy is None:
+            # Offline rebuild: the lock file, not the family rotation, decides which
+            # (source, family) runs exist. Sorted order keeps the digest stable.
+            by_source = {source.source_id: source for source in picked}
+            ordered: list[tuple[str, Source]] = []
+            seen_keys: set[tuple[str, str]] = set()
+            for key in cache:
+                parts = key.split("|", 2)
+                if len(parts) != 3:
+                    continue
+                lang, source_id, family = parts
+                if lang != language or source_id not in by_source or family not in plan["fams"]:
+                    continue
+                if (family, source_id) in seen_keys:
+                    continue
+                seen_keys.add((family, source_id))
+                ordered.append((family, by_source[source_id]))
+            ordered.sort(key=lambda item: (item[1].source_id, item[0]))
+            assignments = ordered[:cross_target]
 
         accepted_cross = 0
         for family, source in assignments:
