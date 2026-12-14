@@ -3,6 +3,40 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.3] - 2026-12-14
+
+### Added
+- Rust language checkpoint `engram/rust-6l` (`KD-6L-BI`, INT8, 29.3 MB on disk, `0.9414` `s1_balanced` test AUC, `41.4 ms` p50 Metal at `max_len=2048`, `124.6 MB` Peak RSS), published at `DMoreQ/engram-judge-rust`.
+- Per-language `max_len` in `index.json` (`LanguageSpec::max_len`) so `rust` defaults to `2048` and `python` defaults to `512` without explicit CLI `--max-len` overrides.
+- Per-layer `layer_types` support in `EncoderConfig::is_global_layer` for non-uniform pruned ModernBERT checkpoints.
+- INT8 weight loader (`.q8` + `.scale`) with lazy on-device `TokEmbeddings::Int8` dequantisation (`-47%` disk, `-25%` Peak RSS).
+
+### Changed
+- Batched chunked sliding-window SDPA (`src/model/attention.rs`, `BLOCK=128`), grow-to-`max_len` RoPE cache with fused `candle_nn::rotary_emb::rope`, and split GeGLU `gate`/`up` projections (`src/model/encoder.rs`).
+- Shipping `engram/python-6l` updated to INT8 (`30.7 MB`, `125.8 MB` Peak RSS, `9.6 ms` p50, `0.9893` AUC).
+
+### Removed
+- Legacy `.q4` (INT4) dequantisation path from `src/model/mod.rs`.
+- Experimental `scripts/exp/` harness and intermediate study reports.
+
+## [1.1.2] - 2026-12-12
+
+### Added
+- Language registry: `--model` now points at a registry root with `index.json` mapping each source
+  language to its checkpoint and threshold; `EG_ENGRAM_MODELS` is the new default root and
+  `EG_JUDGE_MODEL` still works as a single-checkpoint fallback. A root without `index.json` serves
+  as `python`.
+- `--language` global flag (env `EG_ENGRAM_LANGUAGE`): picks the checkpoint per call; `serve` also
+  accepts `"language"` on each request line and answers an `error` verdict naming the installed
+  languages when the requested one is missing.
+- `languages` subcommand: prints the installed languages, checkpoints, thresholds and the default.
+- Verdicts carry `"language"`; `device-info` reports the language, checkpoint and threshold.
+
+### Changed
+- Default model root moves from `~/.engram/judge/model` to `~/.engram/judge/models`.
+- Shipping checkpoint is the Python 6-layer model `engram/python-6l` (53.7 MB, Python S1 F1 0.9600,
+  p50 21.4 ms) instead of `owl-int4`; the `owl-int4` Hub repository stays as a superseded release.
+
 ## [1.1.1] - 2026-11-30
 
 ### Changed

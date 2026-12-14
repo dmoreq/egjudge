@@ -75,12 +75,16 @@ def write_variant(root: str, out: str, fmt: str, state: dict[str, torch.Tensor])
         tensors.update(convert(tensor, fmt, name))
     os.makedirs(out, exist_ok=True)
     save_file(tensors, os.path.join(out, "model.safetensors"))
-    with open(os.path.join(root, "config.json")) as handle:
-        config = json.load(handle)
     os.makedirs(os.path.join(out, "encoder"), exist_ok=True)
     shutil.copy2(os.path.join(root, "encoder", "config.json"), os.path.join(out, "encoder", "config.json"))
     os.makedirs(os.path.join(out, "tokenizer"), exist_ok=True)
     shutil.copy2(os.path.join(root, "tokenizer", "tokenizer.json"), os.path.join(out, "tokenizer", "tokenizer.json"))
+    tok_cfg = os.path.join(root, "tokenizer", "tokenizer_config.json")
+    if os.path.exists(tok_cfg):
+        shutil.copy2(tok_cfg, os.path.join(out, "tokenizer", "tokenizer_config.json"))
+    recipe = os.path.join(root, "recipe.json")
+    if os.path.exists(recipe):
+        shutil.copy2(recipe, os.path.join(out, "recipe.json"))
     with open(os.path.join(root, "lazy.json")) as handle:
         lazy = json.load(handle)
     lazy["weight_format"] = fmt
