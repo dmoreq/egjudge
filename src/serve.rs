@@ -112,6 +112,15 @@ impl Lru {
     }
 }
 
+/// Insert-or-refresh `name` in the cache and drop the key the bound pushed out.
+///
+/// Generic over the value type so the bound and the map stays testable without a checkpoint.
+fn admit<V>(loaded: &mut HashMap<String, V>, lru: &mut Lru, name: &str) {
+    if let Some(evict) = lru.touch(name) {
+        loaded.remove(&evict);
+    }
+}
+
 impl Encoders {
     fn get(&mut self, requested: Option<&str>) -> Result<(String, &mut BiEncoder)> {
         let language = self.registry.resolve(requested)?;
@@ -134,9 +143,7 @@ impl Encoders {
             )?;
             self.loaded.insert(name.clone(), encoder);
         }
-        if let Some(evict) = self.lru.touch(&name) {
-            self.loaded.remove(&evict);
-        }
+        admit(&mut self.loaded, &mut self.lru, &name);
         let encoder = self.loaded.get_mut(&name).expect("just inserted");
         Ok((name, encoder))
     }
@@ -309,6 +316,22 @@ mod tests {
         assert_eq!(lru.touch("python"), Some("rust".to_string()));
         assert_eq!(lru.order.len(), 1);
         assert_eq!(lru.order.front().map(String::as_str), Some("python"));
+    }
+
+    #[test]
+    fn admit_drops_the_evicted_key_from_the_cache_map() {
+        let mut loaded: HashMap<String, u8> = HashMap::new();
+        let mut lru = Lru::new(1);
+        for (key, value) in [("python", 1u8), ("rust", 2), ("python", 3)] {
+            loaded.insert(key.to_string(), value);
+            admit(&mut loaded, &mut lru, key);
+            assert!(loaded.len() <= 1, "{key}: {loaded:?}");
+        }
+        assert_eq!(
+            loaded.keys().map(String::as_str).collect::<Vec<_>>(),
+            ["python"]
+        );
+        assert_eq!(loaded["python"], 3, "the refresh must keep the new value");
     }
 
     #[test]
