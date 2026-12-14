@@ -41,15 +41,18 @@ One checkpoint per source language. The model root holds `index.json`:
 # registry root: download Python and Rust checkpoints into ~/.engram/judge/models/
 hf download DMoreQ/engram-judge-python --local-dir ~/.engram/judge/models/python-6l
 hf download DMoreQ/engram-judge-rust   --local-dir ~/.engram/judge/models/rust-6l
+cat <<'JSON' > ~/.engram/judge/models/index.json
+{"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.52,"max_len":512},"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l","threshold":0.53,"max_len":2048}}}
+JSON
 export EG_ENGRAM_MODELS=~/.engram/judge/models
 
-cargo run --release -- similarity \
+cargo run --release -- similarity --language rust \
     --text-a "fn total(x: &[i32]) -> i32 { x.iter().sum() }" \
     --text-b "fn sum_all(arr: &[i32]) -> i32 { let mut s = 0; for v in arr { s += v; } s }"
 ```
 
 ```json
-{"decision":"duplicate","similarity":0.868,"threshold":0.5,"latency_ms":72.3,"device":"metal"}
+{"language":"rust","decision":"duplicate","similarity":0.868,"threshold":0.53,"latency_ms":72.3,"device":"metal"}
 ```
 
 Subcommands:
@@ -105,23 +108,18 @@ batch of N items pays the cold start cost one time.
 
 ## Calibration
 
-The shipped `owl-int4` checkpoint carries `recipe.json` (arbiter cosine threshold `0.55` with the
-syntax penalty, fitted on `pairs.jsonl` + `bigclonebench_400.jsonl`: precision 0.684, duplicate
-recall 0.927, F1 0.787, 35/481 true duplicates below threshold; max-F1 0.475 at F1 0.798).
+Each shipped INT8 checkpoint (`engram/python-6l`, `engram/rust-6l`) has its calibrated decision
+threshold registered in `index.json` (`python`: `0.52`, `rust`: `0.53`) and `recipe.json`.
 
-`eg-judge` does not auto-load `recipe.json` from the model directory; pass `--recipe FILE`
-explicitly (when `engram` invokes `eg-judge`, it automatically passes the sibling `recipe.json` if
-present). Without `--recipe` or `--threshold`, the default threshold is `0.5`.
+`eg-judge` resolves thresholds in order: `--threshold` > `index.json` language threshold >
+`--recipe FILE` > default `0.5`.
 
 ## Measured results
 
-| arm | BigCloneBench F1 | near-miss F1 | p50 BCB | p50 short | weights |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| `owl-int4` bi-encoder | 0.9592 | 0.7139 | 133.0 ms | 39.9 ms | 85.4 MB |
-| `owl` F32 bi-encoder | 0.9618 | 0.7130 | 140.0 ms | 41.6 ms | 606.7 MB |
-| normalised-token fingerprint | 0.6813 | 0.8203 | 0.90 ms | 0.03 ms | 0 MB |
-
-Quantisation keeps BigCloneBench F1 within -0.0026 of the F32 baseline.
+| checkpoint | precision | slice | F1 (AUC) | p50 Metal | Peak RSS | Disk |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `engram/python-6l` | INT8 | `s1_multilang` Python (`n=200`) | 0.9417 (0.9893) | 9.6 ms | 125.8 MB | 30.7 MB |
+| `engram/rust-6l` | INT8 | `s1_balanced` Rust (`n=252`) | 0.8841 (0.9414) | 41.4 ms | 124.6 MB | 29.3 MB |
 
 ## Verification
 
@@ -145,15 +143,13 @@ src/
   tokenizer.rs       BPE tokenizer wrapper, BERT-style encode
   bi_encoder.rs      pooled embedding, cosine similarity, syntax penalty
   batch.rs           bounded reader and --stdin NDJSON parser
+  languages.rs       per-language checkpoint registry (index.json)
   recipe.rs          optional calibration recipe loader
   serve.rs           persistent stdio request/verdict loop
   run.rs, cli.rs     subcommands, stdin/file inputs, exit codes
 scripts/
-  quantize_owl.py    FP16 / INT8 / INT4 variants
-  eval_owl.py        bi-encoder reference evaluation
-  eval_token_diff.py deterministic tier-0 baseline
-  fetch_bigclonebench.py  reproducible BigCloneBench slice
-  publish_model.sh   upload the shipping checkpoint to the Hub
+  quantize_owl.py    FP16 / INT8 checkpoint quantiser
+  publish_model.sh   upload a checkpoint to the Hub
 tests/
   cli.rs             exit codes and command surface
   scripts/           allowlist, write-path, and hygiene checks

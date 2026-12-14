@@ -9,7 +9,7 @@ model-index:
       - task: {type: text-classification}
         dataset: {name: engram-python-s1, type: custom}
         metrics:
-          - {type: f1, value: 0.96}
+          - {type: f1, value: 0.9417}
 ---
 
 # engram/python-6l: Python code duplicate bi-encoder
@@ -36,7 +36,7 @@ Frozen slices, threshold fitted on the dev split per language, typed veto applie
 
 | Slice | Language | F1 | AUC |
 | --- | --- | ---: | ---: |
-| S1 semantic duplicate | Python | **0.9600** | 0.9872 |
+| S1 semantic duplicate (historical F16, P2) | Python | **0.9600** | 0.9872 |
 | S4 near-miss | Python | — | 0.3738 |
 | S4 near-miss | Rust (regression check) | — | 0.5213 |
 
@@ -58,8 +58,7 @@ Reference points on the same slices: 10-layer `2g` scores 0.9208 Python S1 (AUC 
 - Deciding whether two Python snippets are the same function (anti-reinvention check).
 - Embedding Python code for local similarity search.
 
-Out of scope: Rust, JavaScript, TypeScript, Java, C#. Serve a sibling checkpoint for those, or the
-superseded `owl-int4` multi-language release.
+Out of scope: Rust, JavaScript, TypeScript, Java, C#. Serve a sibling checkpoint (such as `engram/rust-6l`) for those.
 
 ## Files
 

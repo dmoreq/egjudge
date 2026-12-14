@@ -6,7 +6,7 @@ Binding repository conventions for `eg-judge` (`engram-judge`): an offline-first
 
 - **Local-First & Zero Outbound Network**:
   - Zero outbound network access, zero background daemons, and zero Python at runtime.
-  - Model weights, tokenizer, and config are loaded strictly from local disk (`--model DIR` or `$EG_JUDGE_MODEL`, defaulting to `~/.engram/judge/model`).
+  - Model weights, tokenizer, and config are loaded strictly from local disk (`--model DIR` or `$EG_ENGRAM_MODELS`, defaulting to `~/.engram/judge/models`).
 - **Zero Filesystem Writes**:
   - Runtime filesystem writes and deletes are forbidden anywhere in `src/`.
   - Files under `src/` must never reference agent-configuration tokens (`AGENTS.md`, `CLAUDE.md`, `.claude`, `.codex`, `settings.json`, `keychain`, `credentials`, `hook_file`, `pre-commit`). Enforced by [`tests/scripts/write_path_check.sh`](tests/scripts/write_path_check.sh).
@@ -20,7 +20,7 @@ Binding repository conventions for `eg-judge` (`engram-judge`): an offline-first
 
 | Subsystem | Files | Responsibility |
 |---|---|---|
-| CLI & Entrypoint | [`src/cli.rs`](src/cli.rs), [`src/main.rs`](src/main.rs), [`src/run.rs`](src/run.rs), [`src/error.rs`](src/error.rs), [`src/device.rs`](src/device.rs) | `clap` subcommands (`similarity`, `embed`, `serve`, `device-info`), input validation, Metal/CPU selection, exit-code mapping |
+| CLI & Entrypoint | [`src/cli.rs`](src/cli.rs), [`src/main.rs`](src/main.rs), [`src/run.rs`](src/run.rs), [`src/error.rs`](src/error.rs), [`src/device.rs`](src/device.rs) | `clap` subcommands (`similarity`, `embed`, `serve`, `languages`, `device-info`), input validation, Metal/CPU selection, exit-code mapping |
 | Model & Tokenizer | [`src/model/mod.rs`](src/model/mod.rs), [`src/model/attention.rs`](src/model/attention.rs), [`src/model/encoder.rs`](src/model/encoder.rs), [`src/model/norm.rs`](src/model/norm.rs), [`src/config.rs`](src/config.rs), [`src/tokenizer.rs`](src/tokenizer.rs) | SafeTensor loading, INT8 dequantisation, lazy INT8 embeddings, chunked Metal SWA SDPA, ModernBERT forward pass, BERT-style tokenization |
 | Bi-Encoder & Batch | [`src/bi_encoder.rs`](src/bi_encoder.rs), [`src/batch.rs`](src/batch.rs), [`src/serve.rs`](src/serve.rs), [`src/recipe.rs`](src/recipe.rs), [`src/languages.rs`](src/languages.rs) | L2-normalised embeddings, cosine similarity, `syntax_factor`, bounded NDJSON `--stdin`, persistent `serve` loop, per-language checkpoint registry |
 | Offline Scripts & Tests | [`scripts/`](scripts/), [`tests/cli.rs`](tests/cli.rs), [`tests/scripts/`](tests/scripts/) | Offline quantisation/eval scripts, CLI contract tests, static invariant gates |

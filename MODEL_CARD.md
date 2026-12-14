@@ -12,7 +12,10 @@ model-index:
           - {type: f1, value: 0.9592}
 ---
 
-# owl-int4: code clone detection bi-encoder (INT4)
+# owl-int4: code clone detection bi-encoder (INT4, superseded)
+
+> **Superseded**: This legacy INT4 model card requires `engram-judge <= v1.1.2`.
+> Current `v1.1.3+` releases use per-language INT8 checkpoints (`engram/python-6l`, `engram/rust-6l`).
 
 Offline-first INT4-quantised ModernBERT bi-encoder for code duplicate detection. Runs entirely
 locally through [`engram-judge`](https://github.com/dmoreq/engram-judge): no Python, no network,
