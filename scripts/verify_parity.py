@@ -21,14 +21,30 @@ from pathlib import Path
 
 try:
     import torch
-    from transformers import AutoModel, AutoTokenizer
+    from safetensors.torch import load_file
+    from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedTokenizerFast
 except ImportError as exc:  # pragma: no cover - the checker runs from a prepared venv
-    sys.exit(f"verify_parity.py needs torch and transformers: {exc}")
+    sys.exit(f"verify_parity.py needs torch, safetensors and transformers: {exc}")
+
+
+def load_reference(checkpoint: Path):
+    """Load either an HF checkpoint dir or an exported eg-judge checkpoint dir."""
+    if (checkpoint / "config.json").is_file():
+        return AutoTokenizer.from_pretrained(str(checkpoint)), AutoModel.from_pretrained(
+            str(checkpoint), dtype=torch.float32
+        ).eval()
+    config = AutoConfig.from_pretrained(str(checkpoint / "encoder"))
+    model = AutoModel.from_config(config)
+    state = load_file(str(checkpoint / "model.safetensors"))
+    model.load_state_dict(state, strict=True)
+    tokenizer = PreTrainedTokenizerFast(tokenizer_file=str(checkpoint / "tokenizer" / "tokenizer.json"))
+    if tokenizer.pad_token is None and getattr(config, "pad_token_id", None) is not None:
+        tokenizer.pad_token_id = config.pad_token_id
+    return tokenizer, model.to(torch.float32).eval()
 
 
 def torch_embeddings(checkpoint: Path, texts: list[str], max_len: int) -> list[list[float]]:
-    tokenizer = AutoTokenizer.from_pretrained(str(checkpoint))
-    model = AutoModel.from_pretrained(str(checkpoint), dtype=torch.float32).eval()
+    tokenizer, model = load_reference(checkpoint)
     out: list[list[float]] = []
     with torch.no_grad():
         for start in range(0, len(texts), 8):
@@ -43,10 +59,11 @@ def torch_embeddings(checkpoint: Path, texts: list[str], max_len: int) -> list[l
     return out
 
 
-def rust_embeddings(registry: Path, language: str, dtype: str, texts: list[str], max_len: int) -> list[list[float]]:
+def rust_embeddings(registry: Path, language: str, dtype: str, texts: list[str],
+                    max_len: int, binary: str = "eg-judge") -> list[list[float]]:
     payload = "\n".join(json.dumps({"text": text}) for text in texts) + "\n"
     proc = subprocess.run(
-        ["eg-judge", "embed", "--stdin", "--model", str(registry), "--language", language,
+        [binary, "embed", "--stdin", "--model", str(registry), "--language", language,
          "--dtype", dtype, "--device", "cpu", "--max-len", str(max_len)],
         input=payload, capture_output=True, text=True, check=False,
     )
@@ -71,8 +88,14 @@ def main() -> int:
     parser.add_argument("--dataset", default="", help="JSONL to pull texts from (text_a column)")
     parser.add_argument("--samples", type=int, default=32)
     parser.add_argument("--tolerance", type=float, default=2e-3)
+    parser.add_argument("--bin", default="", help="path to eg-judge binary")
     parser.add_argument("--out", default="")
     args = parser.parse_args()
+
+    binary = args.bin
+    if not binary:
+        rel = Path(__file__).resolve().parents[1] / "target" / "release" / "eg-judge"
+        binary = str(rel) if rel.is_file() else "eg-judge"
 
     if args.dataset:
         rows = [json.loads(line) for line in Path(args.dataset).read_text(encoding="utf-8").splitlines() if line.strip()]
@@ -85,7 +108,7 @@ def main() -> int:
         ][: args.samples]
 
     reference = torch_embeddings(Path(args.reference), texts, args.max_len)
-    runtime = rust_embeddings(Path(args.registry), args.language, args.dtype, texts, args.max_len)
+    runtime = rust_embeddings(Path(args.registry), args.language, args.dtype, texts, args.max_len, binary)
     if len(reference) != len(runtime):
         raise SystemExit(f"row count mismatch: torch {len(reference)} vs rust {len(runtime)}")
     if not reference or not reference[0]:

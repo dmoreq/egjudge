@@ -34,7 +34,7 @@ import re
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "bench" / "scripts"))
 
 from veto import single_site_veto  # noqa: E402
@@ -71,7 +71,8 @@ def flow_vector(text: str) -> list[float]:
     return [value / norm for value in counts] if norm else counts
 
 
-def features(row: dict, texts: dict[str, tuple[str, str]]) -> list[float]:
+def features(row: dict, texts: dict[str, tuple[str, str]],
+             dropped: set[str] | None = None) -> list[float]:
     text_a, text_b = texts[row["pair_id"]]
     left, right = callees(text_a), callees(text_b)
     union = left | right
@@ -81,15 +82,19 @@ def features(row: dict, texts: dict[str, tuple[str, str]]) -> list[float]:
     vec_a, vec_b = flow_vector(text_a), flow_vector(text_b)
     cfg = sum(a * b for a, b in zip(vec_a, vec_b))
     veto = 1.0 if single_site_veto(text_a, text_b, row.get("language", "python")) else 0.0
-    return [float(row.get("score") or 0.0), veto, jaccard, abs(arity_a - arity_b) / scale, cfg]
+    vals = [float(row.get("score") or 0.0), veto, jaccard, abs(arity_a - arity_b) / scale, cfg]
+    if dropped:
+        vals = [0.0 if name in dropped else val for name, val in zip(FEATURES, vals)]
+    return vals
 
 
 def sigmoid(value: float) -> float:
     return 1.0 / (1.0 + math.exp(-max(-30.0, min(30.0, value))))
 
 
-def fit(rows: list[dict], texts: dict[str, tuple[str, str]], epochs: int = 4000, lr: float = 0.5) -> dict:
-    matrix = [features(row, texts) for row in rows]
+def fit(rows: list[dict], texts: dict[str, tuple[str, str]], epochs: int = 4000,
+        lr: float = 0.5, dropped: set[str] | None = None) -> dict:
+    matrix = [features(row, texts, dropped) for row in rows]
     labels = [1.0 if int(row["label"]) == 1 else 0.0 for row in rows]
     means = [sum(row[i] for row in matrix) / len(matrix) for i in range(len(FEATURES))]
     spreads = []
@@ -113,11 +118,12 @@ def fit(rows: list[dict], texts: dict[str, tuple[str, str]], epochs: int = 4000,
         for i in range(len(FEATURES)):
             weights[i] -= lr * (grad_w[i] / n + 1e-4 * weights[i])
     return {"features": list(FEATURES), "weights": weights, "bias": bias,
-            "means": means, "spreads": spreads, "n": len(rows)}
+            "means": means, "spreads": spreads, "dropped": sorted(dropped or ()), "n": len(rows)}
 
 
 def score(row: dict, weights: dict, texts: dict[str, tuple[str, str]]) -> float:
-    raw = features(row, texts)
+    dropped = set(weights.get("dropped") or ())
+    raw = features(row, texts, dropped)
     total = weights["bias"]
     for i, name in enumerate(weights["features"]):
         if name != FEATURES[i]:
@@ -147,6 +153,7 @@ def main() -> int:
     parser.add_argument("--weights", default="")
     parser.add_argument("--arm-label", default="opt6-late-fusion")
     parser.add_argument("--threshold", type=float, default=0.5)
+    parser.add_argument("--drop-features", nargs="*", default=[], help="feature names to zero out")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
@@ -157,7 +164,7 @@ def main() -> int:
         raise SystemExit("arm JSONL and datasets do not overlap")
 
     if args.fit:
-        weights = fit(rows, texts)
+        weights = fit(rows, texts, dropped=set(args.drop_features))
         Path(args.out).write_text(json.dumps(weights, indent=2) + "\n", encoding="utf-8")
         correct = sum(1 for row in rows
                       if (score(row, weights, texts) >= args.threshold) == (int(row["label"]) == 1))

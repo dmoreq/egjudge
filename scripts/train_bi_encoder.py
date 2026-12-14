@@ -52,8 +52,14 @@ try:
     import torch.nn.functional as F
     from safetensors.torch import save_file
     from transformers import AutoModel, AutoTokenizer
+    _IMPORT_ERR: Exception | None = None
 except ImportError as exc:  # pragma: no cover - the trainer never runs at runtime
-    sys.exit(f"train_bi_encoder.py needs torch, safetensors and transformers: {exc}")
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    save_file = None  # type: ignore[assignment]
+    AutoModel = None  # type: ignore[assignment]
+    AutoTokenizer = None  # type: ignore[assignment]
+    _IMPORT_ERR = exc
 
 LOG_EVERY_S = 60
 EXPORT_PATTERNS = ("embeddings.", "layers.", "final_norm.")
@@ -77,15 +83,16 @@ def mean_pool(hidden: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
 
 
 def encode(model, tokenizer, texts: list[str], max_len: int, device: str, batch: int,
-           amp: bool) -> torch.Tensor:
+           amp: bool, amp_dtype=None) -> torch.Tensor:
     outs = []
     model.eval()
+    dtype = amp_dtype or torch.float16
     with torch.no_grad():
         for start in range(0, len(texts), batch):
             chunk = texts[start : start + batch]
             tokens = tokenizer(chunk, padding=True, truncation=True, max_length=max_len,
                                return_tensors="pt").to(device)
-            with torch.autocast(device_type=device.split(":")[0], dtype=torch.float16, enabled=amp):
+            with torch.autocast(device_type=device.split(":")[0], dtype=dtype, enabled=amp):
                 hidden = model(**tokens).last_hidden_state
             pooled = mean_pool(hidden.float(), tokens["attention_mask"])
             outs.append(F.normalize(pooled, dim=-1).cpu())
@@ -145,8 +152,8 @@ def block_influence(teacher, tokenizer, texts: list[str], max_len: int, device: 
 
 
 def select_layers(influence: list[float], keep: int) -> list[int]:
-    """Lowest-influence layers are dropped; the survivors keep their order."""
-    ranked = sorted(range(len(influence)), key=lambda i: influence[i])
+    """Highest-influence layers are kept; the survivors preserve their order."""
+    ranked = sorted(range(len(influence)), key=lambda i: influence[i], reverse=True)
     return sorted(ranked[:keep])
 
 
@@ -267,6 +274,8 @@ def export(student, tokenizer, out_dir: Path, threshold: float, source: dict) ->
 
 
 def main() -> int:
+    if _IMPORT_ERR is not None:
+        sys.exit(f"train_bi_encoder.py needs torch, safetensors and transformers: {_IMPORT_ERR}")
     parser = argparse.ArgumentParser()
     parser.add_argument("--teacher", default="jhu-clsp/ettin-encoder-32m")
     parser.add_argument("--train", required=True)
@@ -291,7 +300,8 @@ def main() -> int:
     parser.add_argument("--threshold", type=float, default=0.5)
     parser.add_argument("--holdout", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=7)
-    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--bf16", action="store_true", help="use bfloat16 autocast on Ampere+ GPUs")
+    parser.add_argument("--device", default="cuda" if (torch and torch.cuda.is_available()) else "cpu")
     args = parser.parse_args()
 
     arm = ARMS[args.arm]
@@ -299,6 +309,7 @@ def main() -> int:
     random.seed(args.seed)
     torch.manual_seed(args.seed)
     amp = args.device.startswith("cuda")
+    amp_dtype = torch.bfloat16 if (amp and args.bf16) else torch.float16
 
     tokenizer = AutoTokenizer.from_pretrained(args.teacher)
     teacher = AutoModel.from_pretrained(args.teacher, dtype=torch.float32).to(args.device).eval()
@@ -332,7 +343,7 @@ def main() -> int:
     def encode_batch(model, texts: list[str]) -> torch.Tensor:
         tokens = tokenizer(texts, padding=True, truncation=True, max_length=max_len,
                            return_tensors="pt").to(args.device)
-        with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp):
+        with torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=amp):
             hidden = model(**tokens).last_hidden_state
         return F.normalize(mean_pool(hidden.float(), tokens["attention_mask"]), dim=-1)
 
@@ -349,7 +360,7 @@ def main() -> int:
         scheduler = torch.optim.lr_scheduler.LambdaLR(
             optimizer, lambda s: min(1.0, (s + 1) / max(1, steps // 20)) * max(0.1, 1 - s / max(1, steps))
         )
-        scaler = torch.amp.GradScaler("cuda", enabled=amp)
+        scaler = torch.amp.GradScaler("cuda", enabled=amp and not args.bf16)
         model.train()
         order = list(range(len(train_rows)))
         cursor, step = 0, 0
@@ -364,7 +375,7 @@ def main() -> int:
             cursor += args.batch_size
             left, right, labels = pair_batch(rows)
             optimizer.zero_grad(set_to_none=True)
-            with torch.autocast(device_type="cuda", dtype=torch.float16, enabled=amp):
+            with torch.autocast(device_type="cuda", dtype=amp_dtype, enabled=amp):
                 za = encode_batch(model, left)
                 zb = encode_batch(model, right)
                 cosine = (za * zb).sum(dim=-1)
@@ -376,8 +387,8 @@ def main() -> int:
                                                   torch.arange(logits.size(0), device=args.device))
                 loss = contrastive + bounded_hinge(cosine, labels)
                 if arm["dual_view"]:
-                    # Same snippet, renamed view: the embedding must not move.
-                    renamed = [alpha_rename(text) for text in left]
+                    # Alpha-rename on raw code before any header prefix so ast.parse never fails.
+                    renamed = [alpha_rename(r["a"]) for r in rows]
                     zr = encode_batch(model, renamed)
                     loss = loss + (1.0 - (za * zr).sum(dim=-1)).mean()
                 if soft_targets:
@@ -424,7 +435,7 @@ def main() -> int:
         missing = [t for t in texts if t not in cached]
         for start in range(0, len(missing), args.encode_batch):
             chunk = missing[start : start + args.encode_batch]
-            vectors = encode(teacher, tokenizer, chunk, max_len, args.device, args.encode_batch, amp)
+            vectors = encode(teacher, tokenizer, chunk, max_len, args.device, args.encode_batch, amp, amp_dtype)
             for text, vector in zip(chunk, vectors):
                 cached[text] = vector
         return torch.stack([cached[t] for t in texts]).to(args.device)
@@ -445,8 +456,8 @@ def main() -> int:
     if holdout:
         cosines = []
         for row in holdout:
-            za = encode(student, tokenizer, view([row["a"]], row["language"]), max_len, args.device, 1, amp)
-            zb = encode(student, tokenizer, view([row["b"]], row["language"]), max_len, args.device, 1, amp)
+            za = encode(student, tokenizer, view([row["a"]], row["language"]), max_len, args.device, 1, amp, amp_dtype)
+            zb = encode(student, tokenizer, view([row["b"]], row["language"]), max_len, args.device, 1, amp, amp_dtype)
             cosines.append((float((za * zb).sum()), row["label"]))
         positives = [c for c, label in cosines if label == 1]
         negatives = [c for c, label in cosines if label == 0]
