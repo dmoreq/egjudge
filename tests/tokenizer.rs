@@ -1,0 +1,93 @@
+//! Tokenizer loader contract: CLI length budget wins over baked-in tokenizer settings.
+
+use std::path::Path;
+
+use engram_judge::config::EncoderConfig;
+use engram_judge::tokenizer::PromptTokenizer;
+
+mod tests {
+    use super::*;
+
+    const WORDS: [&str; 10] = ["w0", "w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9"];
+
+    fn tmp_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("eg-judge-tok-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("tokenizer")).unwrap();
+        dir
+    }
+
+    fn config() -> EncoderConfig {
+        serde_json::from_str(
+            r#"{"vocab_size":16,"hidden_size":8,"num_hidden_layers":2,
+                "num_attention_heads":2,"intermediate_size":16,
+                "global_attn_every_n_layers":2,"cls_token_id":11,"sep_token_id":12}"#,
+        )
+        .unwrap()
+    }
+
+    fn write_tokenizer(dir: &Path, truncation: Option<usize>) {
+        let mut entries = vec![r#""[UNK]":0"#.to_string()];
+        for (i, word) in WORDS.iter().enumerate() {
+            entries.push(format!(r#""{word}":{}"#, i + 1));
+        }
+        entries.push(r#""[CLS]":11"#.to_string());
+        entries.push(r#""[SEP]":12"#.to_string());
+        let trunc = match truncation {
+            Some(max) => format!(
+                r#""truncation":{{"max_length":{max},"strategy":"LongestFirst","stride":0,"direction":"Right"}},"#
+            ),
+            None => String::new(),
+        };
+        let json = format!(
+            r#"{{"version":"1.0",{trunc}"added_tokens":[],"post_processor":null,"decoder":null,"normalizer":null,"pre_tokenizer":{{"type":"Whitespace"}},"model":{{"type":"WordLevel","vocab":{{{}}},"unk_token":"[UNK]"}}}}"#,
+            entries.join(",")
+        );
+        std::fs::write(dir.join("tokenizer").join("tokenizer.json"), json).unwrap();
+    }
+
+    #[test]
+    fn load_clears_embedded_truncation_and_padding() {
+        let dir = tmp_dir("trunc");
+        write_tokenizer(&dir, Some(4));
+        let tok = PromptTokenizer::load(&dir, &config()).unwrap();
+        let ids = tok.encode_with_specials(&WORDS.join(" "), 16).unwrap();
+        assert_eq!(ids.len(), 12, "{ids:?}");
+        assert_eq!(ids[0], 11);
+        assert_eq!(&ids[1..11], &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10][..]);
+        assert_eq!(ids[11], 12);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_rejects_oversized_tokenizer_config() {
+        let dir = tmp_dir("oversize");
+        write_tokenizer(&dir, None);
+        let mut body = String::from(r#"{"cls_token":"<cls>""#);
+        while body.len() <= 256 * 1024 {
+            body.push(' ');
+        }
+        std::fs::write(dir.join("tokenizer").join("tokenizer_config.json"), body).unwrap();
+        let err = PromptTokenizer::load(&dir, &config())
+            .err()
+            .expect("oversized config must fail");
+        assert!(err.to_string().contains("exceeds"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn load_rejects_symlinked_tokenizer_config() {
+        let dir = tmp_dir("symlink");
+        write_tokenizer(&dir, None);
+        let target = dir.join("outside_config.json");
+        std::fs::write(&target, r#"{"cls_token":"<cls>"}"#).unwrap();
+        let link = dir.join("tokenizer").join("tokenizer_config.json");
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let err = PromptTokenizer::load(&dir, &config())
+            .err()
+            .expect("symlinked config must fail");
+        assert!(err.to_string().contains("regular file"), "{err}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

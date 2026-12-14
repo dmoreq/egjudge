@@ -16,8 +16,13 @@ pub struct PromptTokenizer {
 impl PromptTokenizer {
     pub fn load(dir: &Path, cfg: &EncoderConfig) -> Result<Self> {
         let path = dir.join("tokenizer").join("tokenizer.json");
-        let inner = Tokenizer::from_file(&path)
+        let mut inner = Tokenizer::from_file(&path)
             .map_err(|e| Error::Model(format!("{}: {e}", path.display())))?;
+        // A `tokenizer.json` exported by a training script can embed `truncation`/`padding`
+        // blocks (e.g. `max_length: 1024`). Those silently clip inputs below `--max-len` and
+        // once cost 0.06 S1 AUC on Rust, so the CLI length budget must be the only authority.
+        inner.with_truncation(None)?;
+        inner.with_padding(None);
         // `tokenizer_config.json` is authoritative: it maps `cls_token` to `<bos>` and
         // `sep_token` to `<eos>` on the mmBERT/Gemma tokenizer, while `encoder/config.json`
         // advertises 1/1.
@@ -74,14 +79,19 @@ struct SpecialTokens {
 impl SpecialTokens {
     fn load(dir: &Path) -> Result<Self> {
         let path = dir.join("tokenizer").join("tokenizer_config.json");
-        let text = match std::fs::read_to_string(&path) {
-            Ok(text) => text,
-            Err(_) => {
+        // Only a missing file is optional. Anything else (a broken symlink, a directory, an
+        // oversized file) is a corrupt checkpoint and must fail loudly instead of falling back
+        // to `encoder/config.json` ids.
+        let text = match std::fs::symlink_metadata(&path) {
+            Ok(_) => crate::batch::read_regular_capped(&path, 256 * 1024)
+                .map_err(|e| Error::Model(e.to_string()))?,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Ok(Self {
                     cls: None,
                     sep: None,
                 })
             }
+            Err(err) => return Err(Error::Model(format!("{}: {err}", path.display()))),
         };
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|e| Error::Model(format!("{}: {e}", path.display())))?;
