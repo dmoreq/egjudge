@@ -298,7 +298,7 @@ Baseline `13615c7` (v1.1.4) -> `23a89e3` (v1.1.5): 20 commits, version bump at `
 | `WP-04` | `bbbe6db`, `8bbe6a5` | RoPE moved verbatim to `src/model/rope.rs`; module stays private (`mod rope;`) | `encoder.rs` `499` -> `377` LOC, `rope.rs` `131`; `cargo test --locked model::` -> 16 passed, no test logic changed |
 | `WP-05` | `239566f`, `b5c370d` | `tests/e2e_synthetic.rs` (456 LOC at commit, 488 after the serve cases): deterministic F16 + per-row INT8 checkpoints, `similarity`/`embed`/`serve` end-to-end | `cargo test --locked --test e2e_synthetic` -> 5 passed |
 | `WP-06` | not committed | **Rejected by the benchmark gate.** | 252 pairs, Metal, `--max-len 2048`: similarities bit-identical (`max \\|delta\\| = 0.0`), but p50 `66.6 -> 69.5` ms and p95 `107.2 -> 113.0` ms. Dropping only the per-block `contiguous()` was neutral (`66.5` vs `66.5` ms) with no gain, so `src/model/attention.rs` ships unchanged. |
-| `WP-07` | `9c0c66e`, `080e045`, `59f2a70` | `serve --max-loaded` (default 2, `0` -> exit 1), `--warmup`, strict UTF-8 lines; serve tests split into `tests/serve.rs` to stay under the 500-LOC cap | `--test serve` -> 4 passed, `--test e2e_synthetic` -> 5 passed, `src/serve.rs` LRU unit tests -> 2 passed; reverting `src/{cli,run,serve}.rs` -> 3 serve tests failed |
+| `WP-07` | `9c0c66e`, `080e045`, `59f2a70`, `28bc9e4` | `serve --max-loaded` (default 2, `0` -> exit 1), `--warmup`, strict UTF-8 lines; serve tests split into `tests/serve.rs` to stay under the 500-LOC cap | `--test serve` -> 4 passed, `--test e2e_synthetic` -> 5 passed, `src/serve.rs` LRU/admit unit tests -> 3 passed (deleting the eviction call or the bound fails one); reverting `src/{cli,run,serve}.rs` -> 3 serve tests failed |
 | `WP-08` | `62ca373`, `345baa4` | `scripts/quantize.py` (renamed), `.models/owl` default dropped, `GROUP` documented, `--verify` round-trip in the runtime dtype with `0.99` cosine and `0.05` relative floors | `python3 -m py_compile scripts/quantize.py` PASS; torch is absent locally, so `--verify` was not executed against a real checkpoint |
 | release | `93205d0` | `1.1.5` version bump, `CHANGELOG` `[1.1.5]`, `AGENTS.md`/`README` layout rows | see gates below |
 
@@ -307,7 +307,7 @@ Baseline `13615c7` (v1.1.4) -> `23a89e3` (v1.1.5): 20 commits, version bump at `
 ```text
 cargo fmt --all -- --check                      PASS
 cargo clippy --all-targets -- -D warnings       PASS
-cargo test --locked                             49 lib + 18 cli + 5 e2e + 4 serve + 5 tokenizer = 81 passed, 0 failed
+cargo test --locked                             50 lib + 18 cli + 5 e2e + 4 serve + 5 tokenizer = 82 passed, 0 failed
 bash tests/scripts/allowlist_check.sh Cargo.lock PASS
 bash tests/scripts/write_path_check.sh          PASS
 bash tests/scripts/hygiene_check.sh             PASS
