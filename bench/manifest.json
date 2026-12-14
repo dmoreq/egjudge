@@ -1,0 +1,234 @@
+{
+  "generated_at": "2026-12-14T09:08:02.709027+00:00",
+  "corpora": {
+    "python": [
+      {
+        "repo": "python-attrs/cattrs",
+        "url": "https://github.com/python-attrs/cattrs.git",
+        "commit": "150d96fa9ed27bafd5e7be744e236e6e1efc214d",
+        "license": "MIT",
+        "dir": "cattrs",
+        "roots": [
+          "src/cattrs"
+        ]
+      },
+      {
+        "repo": "psf/requests",
+        "url": "https://github.com/psf/requests.git",
+        "commit": "76dfda3dbbe33933fa68700320ad889a3b97aa6a",
+        "license": "Apache-2.0",
+        "dir": "requests",
+        "roots": [
+          "requests",
+          "src/requests"
+        ]
+      }
+    ],
+    "rust": [
+      {
+        "repo": "clap-rs/clap",
+        "url": "https://github.com/clap-rs/clap.git",
+        "commit": "275db34ea9ac56b0f07bba784ab77a535bb492cc",
+        "license": "MIT OR Apache-2.0",
+        "dir": "clap",
+        "roots": [
+          "clap_builder/src",
+          "clap_lex/src",
+          "clap_derive/src"
+        ]
+      },
+      {
+        "repo": "BurntSushi/ripgrep",
+        "url": "https://github.com/BurntSushi/ripgrep.git",
+        "commit": "3e85c6c148fdce38a99ceeb9d2780dc7b03b4a4f",
+        "license": "MIT OR Unlicense",
+        "dir": "ripgrep",
+        "roots": [
+          "crates/core",
+          "crates/globset/src",
+          "crates/grep/src",
+          "crates/searcher/src"
+        ]
+      }
+    ]
+  },
+  "sources": {
+    "python": {
+      "candidates": 157,
+      "verified": 84
+    },
+    "rust": {
+      "candidates": 36,
+      "verified": 11
+    }
+  },
+  "selected": {
+    "python": [
+      "py:requests:src/requests/__init__.py:99",
+      "py:cattrs:src/cattrs/_compat.py:107",
+      "py:requests:src/requests/_internal_utils.py:26",
+      "py:cattrs:src/cattrs/_compat.py:111",
+      "py:requests:src/requests/_internal_utils.py:39",
+      "py:cattrs:src/cattrs/_compat.py:120",
+      "py:requests:src/requests/_types.py:32",
+      "py:cattrs:src/cattrs/_compat.py:184",
+      "py:requests:src/requests/_types.py:47",
+      "py:cattrs:src/cattrs/_compat.py:192",
+      "py:requests:src/requests/auth.py:34",
+      "py:cattrs:src/cattrs/_compat.py:197",
+      "py:requests:src/requests/compat.py:36",
+      "py:cattrs:src/cattrs/_compat.py:205",
+      "py:requests:src/requests/cookies.py:135",
+      "py:cattrs:src/cattrs/_compat.py:253",
+      "py:requests:src/requests/cookies.py:164",
+      "py:cattrs:src/cattrs/_compat.py:298",
+      "py:requests:src/requests/cookies.py:579",
+      "py:cattrs:src/cattrs/_compat.py:307",
+      "py:requests:src/requests/help.py:126",
+      "py:cattrs:src/cattrs/_compat.py:326",
+      "py:requests:src/requests/help.py:35",
+      "py:cattrs:src/cattrs/_compat.py:347",
+      "py:requests:src/requests/help.py:67",
+      "py:cattrs:src/cattrs/_compat.py:355",
+      "py:requests:src/requests/hooks.py:25",
+      "py:cattrs:src/cattrs/_compat.py:370",
+      "py:requests:src/requests/sessions.py:108",
+      "py:cattrs:src/cattrs/_compat.py:382",
+      "py:requests:src/requests/sessions.py:76",
+      "py:cattrs:src/cattrs/_compat.py:388",
+      "py:requests:src/requests/sessions.py:908",
+      "py:cattrs:src/cattrs/_compat.py:402",
+      "py:requests:src/requests/utils.py:1008",
+      "py:cattrs:src/cattrs/_compat.py:408",
+      "py:requests:src/requests/utils.py:1040",
+      "py:cattrs:src/cattrs/_compat.py:430",
+      "py:requests:src/requests/utils.py:1070",
+      "py:cattrs:src/cattrs/_compat.py:434",
+      "py:requests:src/requests/utils.py:1098",
+      "py:cattrs:src/cattrs/_generics.py:10",
+      "py:requests:src/requests/utils.py:1122",
+      "py:cattrs:src/cattrs/cols.py:330",
+      "py:requests:src/requests/utils.py:149",
+      "py:cattrs:src/cattrs/cols.py:66",
+      "py:requests:src/requests/utils.py:231",
+      "py:cattrs:src/cattrs/cols.py:71",
+      "py:requests:src/requests/utils.py:283",
+      "py:cattrs:src/cattrs/cols.py:76",
+      "py:requests:src/requests/utils.py:290",
+      "py:cattrs:src/cattrs/disambiguators.py:31",
+      "py:requests:src/requests/utils.py:408",
+      "py:cattrs:src/cattrs/gen/__init__.py:54",
+      "py:requests:src/requests/utils.py:440",
+      "py:cattrs:src/cattrs/gen/_generics.py:32",
+      "py:requests:src/requests/utils.py:475",
+      "py:cattrs:src/cattrs/gen/_generics.py:8",
+      "py:requests:src/requests/utils.py:511",
+      "py:cattrs:src/cattrs/gen/_lc.py:6"
+    ],
+    "rust": [
+      "rs:ripgrep:crates/ignore/src/gitignore.rs:336",
+      "rs:clap:clap_complete/src/aot/shells/fish.rs:55",
+      "rs:ripgrep:crates/pcre2/src/matcher.rs:422",
+      "rs:clap:clap_complete/src/aot/shells/fish.rs:68",
+      "rs:ripgrep:tests/util.rs:39",
+      "rs:clap:clap_complete/src/aot/shells/powershell.rs:65",
+      "rs:clap:clap_complete/src/aot/shells/zsh.rs:430",
+      "rs:clap:clap_complete/src/aot/shells/zsh.rs:443",
+      "rs:clap:clap_complete/src/env/shells.rs:297",
+      "rs:clap:clap_derive/src/utils/doc_comments.rs:102",
+      "rs:clap:clap_derive/src/utils/doc_comments.rs:109"
+    ]
+  },
+  "llm_calls": 115,
+  "spend": {
+    "daily_usd": 0.0,
+    "monthly_usd": 0.0
+  },
+  "slices": {
+    "python": {
+      "counts": {
+        "s1_semantic": 112,
+        "s4_near_miss": 80,
+        "s5_boilerplate": 39
+      },
+      "sha256": "2d3161af23b75c4d67717ef744d9f47abd6c030555e99a01217f6171eb459a56",
+      "auc_abs_diff": 0.4909,
+      "auc_min_max": 0.5033
+    },
+    "rust": {
+      "counts": {
+        "s1_semantic": 60,
+        "s4_near_miss": 20,
+        "s5_boilerplate": 13
+      },
+      "sha256": "51c4d74becc4ae8ea7dd0bc2dff40a0cf24a3834ca567f1fab41d8bb8ac4df4f",
+      "auc_abs_diff": 0.5,
+      "auc_min_max": 0.5217
+    }
+  },
+  "protocol_deviations": {
+    "s1_positives": {
+      "planned_per_language": 60,
+      "python": 60,
+      "rust": 44,
+      "cause": "executable-equivalence gate; 11 standalone-verifiable Rust free functions exist in clap+ripgrep, so Rust S1 tops out at 11 natural + 33 family rewrites"
+    },
+    "s4_pairs": {
+      "planned_per_language": 80,
+      "python": 80,
+      "rust": 20,
+      "cause": "a mutant is kept only when it fails the per-function unit tests; the verified Rust source pool bounds the mutant count"
+    },
+    "s5_pairs": {
+      "planned_per_language": 40,
+      "python": 40,
+      "rust": 13,
+      "cause": "short helpers that compile standalone are scarce in clap/ripgrep"
+    },
+    "jaccard_gate": {
+      "planned": [
+        0.15,
+        0.55
+      ],
+      "applied": [
+        0.15,
+        null
+      ],
+      "cause": "word-token Jaccard on 10-30 token functions cannot fall below 0.55; the upper bound is replaced by a guaranteed identifier alpha-rename plus a structural-change gate"
+    },
+    "models": {
+      "planned": 6,
+      "measured": 5,
+      "missing": "qwen/qwen3-next-80b-a3b-instruct",
+      "evidence": "proxy returns HTTP 404 through the SDK and HTTP 405 on /openai/chat/completions while the slug is still listed"
+    },
+    "statistics": {
+      "clustering": "bootstrap resamples source_id blocks, so a source that backs several family rewrites contributes one cluster"
+    },
+    "owner_decision_required": {
+      "question": "How should the Rust suite be raised beyond its measured cap?",
+      "mechanisms": [
+        "third MIT/Apache Rust corpus (changes criterion 1's enumerated list)",
+        "crate-level cargo test differential verification instead of rustc --test (new protocol for the Rust half)",
+        "publish the bounded Rust suite as-is"
+      ]
+    }
+  },
+  "leakage_audit": {
+    "reference_files": 123,
+    "reference_roots": [
+      "/Users/quy.doan/Workspace/personal/engram-judge/tests",
+      "/Users/quy.doan/Workspace/personal/engram-judge/scripts",
+      "/Users/quy.doan/Workspace/personal/engram-judge/docs",
+      "/Users/quy.doan/Workspace/personal/engram/bench/kaggle-eval/groundtruth",
+      "/Users/quy.doan/Workspace/personal/engram/bench/corpus",
+      "/Users/quy.doan/Workspace/personal/engram/tests"
+    ],
+    "checked_pair_sides": 648,
+    "raw_sha256_collisions": 0,
+    "normalized_token_hash_collisions": 0,
+    "label_conflicts": 0,
+    "collision_pair_ids": [],
+    "label_conflict_pair_ids": []
+  }
+}

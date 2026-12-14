@@ -1,0 +1,96 @@
+{
+  "_comment": "Python TRAIN corpora for python-6l v2. Disjoint from the frozen bench repos (cattrs, requests) and from the dev-calibration repos (click, attrs, itsdangerous). Licences: MIT, Apache-2.0 or BSD only.",
+  "python": [
+    {
+      "repo": "pallets/flask",
+      "url": "https://github.com/pallets/flask.git",
+      "commit": "49943b5a94413a530761350f04e896f76e8d620e",
+      "license": "BSD-3-Clause",
+      "dir": "flask",
+      "roots": [
+        "src/flask"
+      ]
+    },
+    {
+      "repo": "pallets/werkzeug",
+      "url": "https://github.com/pallets/werkzeug.git",
+      "commit": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+      "license": "BSD-3-Clause",
+      "dir": "werkzeug",
+      "roots": [
+        "src/werkzeug"
+      ]
+    },
+    {
+      "repo": "pallets/jinja",
+      "url": "https://github.com/pallets/jinja.git",
+      "commit": "5ef70112a1ff19c05324ff889dd30405b1002044",
+      "license": "BSD-3-Clause",
+      "dir": "jinja",
+      "roots": [
+        "src/jinja2"
+      ]
+    },
+    {
+      "repo": "encode/httpx",
+      "url": "https://github.com/encode/httpx.git",
+      "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+      "license": "BSD-3-Clause",
+      "dir": "httpx",
+      "roots": [
+        "httpx"
+      ]
+    },
+    {
+      "repo": "encode/httpcore",
+      "url": "https://github.com/encode/httpcore.git",
+      "commit": "10a658221deb38a4c5b16db55ab554b0bf731707",
+      "license": "BSD-3-Clause",
+      "dir": "httpcore",
+      "roots": [
+        "httpcore"
+      ]
+    },
+    {
+      "repo": "psf/black",
+      "url": "https://github.com/psf/black.git",
+      "commit": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
+      "license": "MIT",
+      "dir": "black",
+      "roots": [
+        "src/black"
+      ]
+    },
+    {
+      "repo": "python-jsonschema/jsonschema",
+      "url": "https://github.com/python-jsonschema/jsonschema.git",
+      "commit": "d193205d6f28d99c0a2ed7a348466224b46877b6",
+      "license": "MIT",
+      "dir": "jsonschema",
+      "roots": [
+        "jsonschema"
+      ]
+    },
+    {
+      "repo": "aio-libs/multidict",
+      "url": "https://github.com/aio-libs/multidict.git",
+      "commit": "0d38bc0c10780b6dded9d2132e1da63a47a6de83",
+      "license": "Apache-2.0",
+      "dir": "multidict",
+      "roots": [
+        "multidict"
+      ]
+    },
+    {
+      "repo": "aio-libs/yarl",
+      "url": "https://github.com/aio-libs/yarl.git",
+      "commit": "ec7381c675425f2ecb00757bf3731f4e1639b5ac",
+      "license": "Apache-2.0",
+      "dir": "yarl",
+      "roots": [
+        "yarl"
+      ]
+    }
+  ],
+  "rust": []
+}

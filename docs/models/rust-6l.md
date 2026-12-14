@@ -42,6 +42,20 @@ Protocol `P1 = cosine * syntax_factor` (no typed veto), measured directly with `
 | `engram/rust-6l` (`KD-6L-BI`) | F16 | `out of scope` | `0.9405` (`0.8841` @ `0.53`) | `0.9983` | `40.5 ms` (`62.3 ms`) | `167.0 MB` | `55.87 MB` |
 | **`engram/rust-6l` (shipped)** | **INT8** | `out of scope` | **`0.9414` (`0.8841` @ `0.53`)** | **`0.9985`** | **`41.4 ms` (`59.4 ms`)** | **`124.6 MB`** | **`29.28 MB`** |
 
+### External suite revision `2026-12-14b` (`bench/`, INT8, `P1`, Apple M3)
+
+Zero-leakage suite on `clap` + `ripgrep` (`89` pairs: `60` `S1`, `16` `S4`, `13` `S5`), `--max-len 2048`, rustc-verified ground truth. Suite identity: [`bench/datasets/SUITE.md`](../../bench/datasets/SUITE.md). Length-only AUC on `S1` is `0.500`.
+
+| Arm | Slice | n | F1 | AUC | Precision | Recall | p50 / p95 Metal | p50 / p95 CPU |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| shipped `t=0.53` | `S1_semantic` | 60 | `0.789` | `0.991` | `0.652` | `1.000` | `4.7 / 10.8 ms` | `20.1 / 40.3 ms` |
+| shipped `t=0.53` | `S4_near_miss` | 16 | `0.545` | `0.217` | `0.375` | `1.000` | `6.0 / 10.7 ms` | `26.5 / 48.4 ms` |
+| shipped `t=0.53` | `S5_boilerplate` | 13 | `0.625` | `1.000` | `0.455` | `1.000` | `4.8 / 6.5 ms` | `19.0 / 26.7 ms` |
+| calibrated `t=0.5545` (dev) | `S1_semantic` | 60 | `0.800` | `0.991` | `0.667` | `1.000` | `4.8 / 10.8 ms` | — |
+| calibrated `t=0.5545` (dev) | `S4_near_miss` | 16 | `1.000` | `0.217` | `1.000` | `1.000` | `6.2 / 10.7 ms` | — |
+
+`S4` AUC stays below `0.5` because label `1` is a verified rename clone and label `0` a single-site operator mutant: the checkpoint scores a lexically unchanged mutant *higher* than a renamed clone. Calibration moves `S1` F1 to `0.800` (`+1.05 pp`, `p = 1.0`, not significant) and the deterministic AST veto is what carries `S4` to `MCC 1.000`. The Rust `S1` gate (`F1 >= 0.92`) is **not met**; the dev calibration slice (`20` non-`S4` pairs, perfect separation at `0.5545`) is too small to place a threshold that generalises to the hardened negatives in this suite. Details: [`docs/reports/2026-12-14_python-v2-ablation-comparison.md`](../reports/2026-12-14_python-v2-ablation-comparison.md).
+
 Additional frozen-slice measurements (`engram/rust-6l`, `--max-len 2048`):
 
 - `s2_rust_mutants` (test, `195` pairs): AUC `0.6573`.
