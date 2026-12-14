@@ -138,8 +138,10 @@ Báo cáo ở `RM-06` bắt buộc giữ nguyên khung cột dưới đây trên
 | `RM-03` & Phase 0 | **Xong** | Commit `8425c4c`, `a12caa4`, `24e299c`: sửa `select_layers(reverse=True)` (giữ `[0, 1, 6, 7, 8, 9]`), tách `alpha_rename` trên code thô cho `Opt-4`, sửa `verify_parity.py` load layout export + `--bin`, sửa `late_fusion.py` `parents[2]` + `--drop-features`, thêm `scripts/test_train_helpers.py` (`3/3`), dừng VM `mquy.doan`, tạo `notebooks/python_v2_ablation.ipynb` (`uv` CUDA venv). |
 | `Opt-0` (JupyterLab 2x T4) | **Xong (đo M3)** | BI giữ `[0, 1, 6, 7, 8, 9]`, `tokenizer.json` không có `"truncation"`, Dev `S1/S5` AUC `1.000` (`t=0.62`). Trên `bench/` (`319` Python): `S1` AUC **`0.728 -> 0.937`** (`F1=0.604` @ `t=0.62`, `P=0.918`, `R=0.450`; oracle chẩn đoán `0.887` @ `t=0.26`), `S5` F1 **`0.974`** (`AUC 1.000`, `p=7.6e-05`), `S4` Hybrid **`1.000` F1 / `1.000` MCC** (`40/40` veto, `0` false veto), Metal `p50/p95 = 6.9 / 21.1 ms`, CPU `23.9 / 73.4 ms`, Peak RSS `126.6 MB`, Disk `27.93 MB`, `quantize.py --verify` PASS (`min row cosine 0.999378`). |
 | Parity F16 (`Opt-0`) | **FAIL** | `verify_parity.py` (PyTorch F32 vs Rust F16 chưa quantize): `max \|delta\| = 0.004073` (`mean_cosine = 0.999972`) vượt ngưỡng `0.002` — cần kiểm tra nguyên nhân F16 vs F32 ở `SP-04`. |
-| `RM-04` / Kaggle Proxy | **Chặn (đổi nguồn)** | `../engram/bench/kaggle-eval/.env` trả `HTTP 401 Authorization failed: expired token` (`0/10` smoke test, `$0` chi phí). Thay bằng pool đa provider từ `~/.zshrc.secrets` ở §9. |
-| `RM-05`..`RM-07` | **Chờ §9** | `Opt-1..Opt-5` chờ `rewrites_train.jsonl` từ §9 (`SP-01`..`SP-03`); `RM-07` chờ chọn winner sau `SP-04`. |
+| `RM-04` / `SP-01..02` | **Xong (Python)** | Sinh `2,696` dòng `rewrites_train.jsonl` (`1,348` pos + `1,348` neg) + `100` dòng Python Dev (`258` cặp), `leakage_check` `0/0/0`. |
+| `RM-05` / `SP-03` | **Xong** | Chạy `Opt-0..Opt-3` trên 2x Tesla T4 JupyterLab (`Opt-4`/`Opt-5` tự skip theo điều kiện). |
+| `RM-06` / `SP-04` | **Xong** | `quantize.py --verify` PASS mọi nhánh; `Opt-2` F32 parity `1e-06` (`cos 1.0`); `bench/` `408` cặp hoàn tất (`Opt-2` đạt `S1 1.000`, `S5 1.000`, `S4+veto 1.000`, `124.8 MB` RSS, `27.93 MB` disk); báo cáo tại `docs/reports/2026-12-14_python-v2-ablation-comparison.md`. |
+| `RM-07` | **Xong (chờ Publish)** | Chủ sở hữu đã chọn **`Opt-2`** (`t=0.7265`); đã cập nhật model card, README, CHANGELOG, cài vào `~/.engram/judge/models/python-6l` và chạy đủ 6 cổng `AGENTS.md` §4. Chờ xác nhận cuối trước khi `scripts/publish_model.sh`. |
 
 ---
 

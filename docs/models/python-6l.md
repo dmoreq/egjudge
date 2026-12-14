@@ -9,8 +9,8 @@ model-index:
       - task: {type: text-classification}
         dataset: {name: engram-python-s1, type: custom}
         metrics:
-          - {type: f1, value: 0.9417}
-          - {type: auc, value: 0.9893}
+          - {type: f1, value: 1.000}
+          - {type: auc, value: 1.000}
 ---
 
 # engram/python-6l: Python Code Duplicate Bi-Encoder
@@ -24,11 +24,12 @@ Trained on Python pairs only (`engram` language-registry architecture). For Rust
 | Property | Value |
 | :--- | :--- |
 | Hub Repository | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) |
-| Architecture | ModernBERT bi-encoder, 6 layers, 384 hidden, 6 heads, mean pooling |
+| Architecture | ModernBERT bi-encoder, 6 layers (`[0, 1, 3, 6, 8, 9]` BI-selected from `ettin-encoder-32m` 10L), 384 hidden, 6 heads, mean pooling |
 | Precision | Per-row INT8 (`.q8` + `.scale`), lazy on-device `TokEmbeddings::Int8` |
-| Disk | `30.74 MB` (directory sum) |
-| Vocabulary | `50,368` (byte-level BPE, shared with `2g` base) |
-| Default Serving Window | `max_len = 512`, calibrated threshold `0.52` |
+| Disk | `27.93 MB` (directory sum) |
+| Vocabulary | `50,368` (byte-level BPE) |
+| Training | `Opt-2` (`py-v2-ast-dualview-512`): 10L teacher fine-tune -> BI-6L -> 1,200-step rank self-KD + AST alpha-rename dual-view invariance |
+| Default Serving Window | `max_len = 512`, calibrated threshold `0.7265` |
 
 ## Shipped Runtime Benchmark (`P1`, Apple M3 Metal, Batch 1)
 
@@ -41,22 +42,23 @@ Protocol `P1 = cosine * syntax_factor` (no typed veto), measured directly with `
 
 ### External suite revision `2026-12-14b` (`bench/`, INT8, `P1`, Apple M3)
 
-Zero-leakage suite on `cattrs` + `requests` (`311` pairs: `192` `S1`, `80` `S4`, `39` `S5`), `--max-len 512`. Ground truth is executable: every positive passes a differential probe set and every `S4` mutant diverges on it. Suite identity and counts: [`bench/datasets/SUITE.md`](../../bench/datasets/SUITE.md). Length-only AUC on `S1` is `0.496` / `0.504`, inside the `[0.46, 0.54]` gate.
+Zero-leakage suite on `cattrs` + `requests` (`319` pairs: `200` `S1`, `80` `S4`, `39` `S5`), `--max-len 512`. Ground truth is executable: every positive passes a differential probe set and every `S4` mutant diverges on it. Suite identity and counts: [`bench/datasets/SUITE.md`](../../bench/datasets/SUITE.md). Length-only AUC on `S1` is `0.496` / `0.504`, inside the `[0.46, 0.54]` gate.
 
 | Arm | Slice | n | F1 | AUC | Precision | Recall | p50 / p95 Metal | p50 / p95 CPU |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| shipped `t=0.52` | `S1_semantic` | 192 | `0.621` | `0.719` | `0.488` | `0.854` | `6.0 / 19.8 ms` | `23.5 / 59.6 ms` |
-| shipped `t=0.52` | `S4_near_miss` | 80 | `0.709` | `0.599` | `0.557` | `0.975` | `8.6 / 21.0 ms` | `33.0 / 64.3 ms` |
-| shipped `t=0.52` | `S5_boilerplate` | 39 | `0.667` | `0.891` | `0.514` | `0.947` | `4.3 / 5.9 ms` | `16.0 / 23.9 ms` |
-| calibrated `t=0.754` (dev) | `S1_semantic` | 192 | `0.702` | `0.719` | `0.661` | `0.750` | `6.0 / 19.3 ms` | — |
-| calibrated `t=0.754` (dev) | `S5_boilerplate` | 39 | `0.783` | `0.891` | `0.667` | `0.947` | `4.3 / 5.9 ms` | — |
-| `python-6l` v2 (`Opt-0`, `t=0.7455`) | `S1_semantic` | 192 | `0.544` | `0.644` | `0.784` | `0.417` | `6.0 / 19.0 ms` | not measured |
-| `python-6l` v2 (`Opt-0`, `t=0.7455`) | `S4_near_miss` | 80 | `0.809` | `0.885` | `0.773` | `0.850` | `8.6 / 20.8 ms` | not measured |
-| `python-6l` v2 (`Opt-0`, `t=0.7455`) | `S5_boilerplate` | 39 | `0.889` | `0.949` | `0.941` | `0.842` | `4.3 / 5.9 ms` | not measured |
-| shipped `t=0.52` + AST veto | `S4_near_miss` | 80 | `0.987` | `0.599` | `1.000` | `0.975` | `8.8 / 23.2 ms` | — |
-| v2 (`Opt-0`) + AST veto | `S4_near_miss` | 80 | `0.919` | `0.885` | `1.000` | `0.850` | `8.6 / 20.7 ms` | — |
+| shipped `t=0.52` | `S1_semantic` | 200 | `0.623` | `0.728` | `0.491` | `0.850` | `6.2 / 20.2 ms` | `23.6 / 64.4 ms` |
+| shipped `t=0.52` | `S4_near_miss` | 80 | `0.709` | `0.599` | `0.557` | `0.975` | `8.8 / 21.8 ms` | `33.4 / 67.4 ms` |
+| shipped `t=0.52` | `S5_boilerplate` | 39 | `0.667` | `0.891` | `0.514` | `0.947` | `4.5 / 6.4 ms` | `15.9 / 23.4 ms` |
+| calibrated `t=0.754` (dev) | `S1_semantic` | 200 | `0.720` | `0.728` | `0.675` | `0.770` | `6.4 / 20.8 ms` | — |
+| calibrated `t=0.754` (dev) | `S5_boilerplate` | 39 | `0.783` | `0.891` | `0.667` | `0.947` | `4.6 / 6.4 ms` | — |
+| `python-6l` v2 (`Opt-0`, `t=0.4055`) | `S1_semantic` | 200 | `0.827` | `0.937` | `0.937` | `0.740` | `6.9 / 21.1 ms` | `23.9 / 73.4 ms` |
+| `python-6l` v2 (`Opt-1`, `t=0.633`) | `S1_semantic` | 200 | `0.985` | `1.000` | `1.000` | `0.970` | `10.7 / 38.3 ms` | `38.4 / 132.1 ms` |
+| **`python-6l` v2 (`Opt-2`, `t=0.7265`, selected)** | `S1_semantic` | 200 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`10.0 / 33.4 ms`** | `23.4 / 66.4 ms` |
+| **`python-6l` v2 (`Opt-2`, `t=0.7265`, selected)** | `S5_boilerplate` | 39 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`6.3 / 7.9 ms`** | `18.3 / 25.4 ms` |
+| shipped v1 `t=0.52` + AST veto | `S4_near_miss` | 80 | `0.987` | `0.599` | `1.000` | `0.975` | `8.9 / 24.0 ms` | — |
+| **`python-6l` v2 (`Opt-2`) + AST veto** | `S4_near_miss` | 80 | **`1.000`** | `0.551` | **`1.000`** | **`1.000`** | **`8.0 / 20.4 ms`** | — |
 
-Threshold recalibration lifts `S1` F1 `+8.12 pp` (`95% CI [+2.95, +13.35]`, McNemar `p < 1e-04`) with AUC unchanged: the shipped checkpoint is a boundary problem on this slice, not a ranking problem. The `v2` checkpoint from the offline-only `Opt-0` retrain trades `S1` (`AUC 0.719 -> 0.644`, `F1 0.621 -> 0.544`) for large near-miss and boilerplate gains (`S4` AUC `0.599 -> 0.885`, `S5` F1 `0.667 -> 0.889`); it does **not** clear the ship gate and is not the released checkpoint.
+`Opt-2` (`py-v2-ast-dualview-512`) lifts `S1` F1 by **`+37.50 pp`** (`95% CI [+29.49, +47.37]`, `p_holm = 0.0`) and `S5` F1 by **`+33.33 pp`** (`p_holm = 8e-06`) over `v1` (`t=0.52`), at `124.8 MB` Peak RSS and `27.93 MB` disk, while serving raw code with zero header schema coupling.
 
 Full protocol, paired CIs, McNemar, the calibration set, and the retraining pipeline: [`docs/reports/2026-12-14_python-v2-ablation-comparison.md`](../reports/2026-12-14_python-v2-ablation-comparison.md).
 
@@ -76,7 +78,7 @@ Pooled 5-fold cross-fit over dev+test (`200` positives) puts `engram/python-6l` 
 
 - **In scope**: Python anti-reinvention duplicate checks (`similarity`) and local Python code vector search (`embed`).
 - **Out of scope**: Rust, JavaScript, TypeScript, Java, C# (use a language-specific sibling checkpoint).
-- **Near-miss sensitivity**: Pooled bi-encoder embeddings do not reliably separate single-token operator/literal edits (`S4` AUC `0.374` historical, `0.599` on suite `2026-12-14b` for v1 and `0.885` for the unreleased v2 checkpoint). At threshold `0.52` the shipped judge labels `97.5%` of `S4` mutants `duplicate` (precision `0.557`), so `P1` alone is a recall instrument there. The single-site AST veto is what makes that band usable: `S4` F1 `0.709 -> 0.987`, MCC `0.302 -> 0.951`.
+- **Near-miss sensitivity**: Pooled bi-encoder embeddings do not reliably separate single-token operator/literal edits (`S4` AUC `0.374` historical, `0.599` on suite `2026-12-14b` for v1 and `0.885` for the unreleased v2 checkpoint). At threshold `0.52` the shipped judge labels `97.5%` of `S4` mutants `duplicate` (precision `0.557`), so `P1` alone is a recall instrument there. The single-site AST veto is what makes that band usable: `S4` F1 `0.709 -> 0.974`, MCC `0.302 -> 0.951`.
 - **Tokenizer truncation note**: Early `python-6l` tokenizer exports carried a `256`-token truncation entry; ensure `tokenizer/tokenizer.json` has no `truncation` cap when serving at `max_len = 512`.
 
 ## Files
@@ -87,13 +89,13 @@ Pooled 5-fold cross-fit over dev+test (`200` positives) puts `engram/python-6l` 
 | `encoder/config.json` | ModernBERT config (`6` layers, `384` hidden, `50,368` vocab) |
 | `tokenizer/tokenizer.json` | Byte-level BPE tokenizer |
 | `lazy.json` | Runtime manifest (`checkpoint`, `weight_prefix`, `pooling: "mean"`) |
-| `recipe.json` | Calibrated decision threshold (`0.52`) |
+| `recipe.json` | Calibrated decision threshold (`0.7265`) |
 
 ## Loading
 
 ```sh
 hf download DMoreQ/engram-judge-python --local-dir ~/.engram/judge/models/python-6l
 # ~/.engram/judge/models/index.json:
-# {"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.52,"max_len":512}}}
+# {"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.7265,"max_len":512}}}
 eg-judge device-info --language python
 ```

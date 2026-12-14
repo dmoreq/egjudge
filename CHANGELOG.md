@@ -3,6 +3,12 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- `engram/python-6l` v2 (`Opt-2`, `py-v2-ast-dualview-512`): 10L `ettin-encoder-32m` teacher -> Block-Influence 6L (`[0, 1, 3, 6, 8, 9]`) -> 1,200-step rank self-distillation with AST alpha-rename dual-view invariance (`27.93 MB` INT8, `124.8 MB` Peak RSS, `t=0.7265`), reaching `1.000` F1 / `1.000` AUC on `bench/` Python `S1` (`n=200`) and `S5` (`n=39`).
+- Multi-provider parallel rewrite pipeline (`scripts/generate_rewrites.py`), `2x T4` parallel ablation notebook (`notebooks/python_v2_ablation.ipynb`), PyTorch-vs-Rust parity gate (`scripts/verify_parity.py`), and `408`-pair deterministic `bench/` suite (`2026-12-14b`, `bench/rewrites.lock.jsonl`).
+
 ## [1.1.5] - 2026-12-14
 
 ### Fixed

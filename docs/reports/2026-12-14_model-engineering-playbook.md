@@ -1,7 +1,7 @@
-# `engram-judge` Model Engineering Playbook (v1.0.0 -> v1.1.4)
+# `engram-judge` Model Engineering Playbook (v1.0.0 -> v1.1.5)
 
 - **Date**: `2026-12-14`
-- **Repository**: `engram-judge` `v1.1.4` (`13615c7`)
+- **Repository**: `engram-judge` `v1.1.5` (`7e4e107`)
 - **Hardware**: Apple M3 (Metal, batch 1, `target/release/eg-judge`), Colab T4, RTX PRO 6000 Blackwell (96 GB)
 - **Protocols**:
   - `P1` (shipped runtime): `cosine(a, b) * syntax_factor(a, b)` with no typed veto.
@@ -24,8 +24,9 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 
 | Checkpoint / Arm | Precision | Python S1 F1 (AUC) | Python S4 AUC | Rust S1-bal AUC (F1) | Rust S4-ctrl AUC | p50 (p95) Metal | Peak RSS | Disk |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `engram/python-6l` | F16 | `0.9423` (`0.9892`) | `not measured` | `out of scope` | `out of scope` | `12.4 ms` (`30.5 ms`) | `170.3 MB` | `57.32 MB` |
-| **`engram/python-6l` (shipped)** | **INT8** | **`0.9417` (`0.9893`)** | `not measured` | `out of scope` | `out of scope` | **`9.6 ms` (`22.8 ms`)** | **`125.8 MB`** | **`30.74 MB`** |
+| `engram/python-6l` | F16 | `0.9423` (`0.9892`) | `0.578` (v1.1.5 suite, `n=80`) | `out of scope` | `out of scope` | `12.4 ms` (`30.5 ms`) | `170.3 MB` | `57.32 MB` |
+| **`engram/python-6l` v2 (`Opt-2`, selected)** | **INT8** | **`1.000` (`1.000`, `bench/`)** | `0.551` (`1.000` Hybrid, `n=80`) | `out of scope` | `out of scope` | **`10.0 ms`** (`33.4 ms`) | **`124.8 MB`** | **`27.93 MB`** |
+| `engram/python-6l` (v1) | INT8 | `0.9417` (`0.9893`, `s1_multilang`) | `0.578` (`bench/`, `n=80`) | `out of scope` | `out of scope` | `9.6 ms` (`22.8 ms`) | `125.8 MB` | `30.74 MB` |
 | `rust-10l` (reference) | F16 | `out of scope` | `out of scope` | `0.9421` (`0.8716` @ `0.44`) | `0.9956` | `72.6 ms` (`115.3 ms`) | `187.2 MB` | `65.90 MB` |
 | `engram/rust-6l` (`KD-6L-BI`) | F16 | `out of scope` | `out of scope` | `0.9405` (`0.8841` @ `0.53`) | `0.9983` | `40.5 ms` (`62.3 ms`) | `167.0 MB` | `55.87 MB` |
 | **`engram/rust-6l` (shipped)** | **INT8** | `out of scope` | `out of scope` | **`0.9414` (`0.8841` @ `0.53`)** | **`0.9985`** | **`41.4 ms` (`59.4 ms`)** | **`124.6 MB`** | **`29.28 MB`** |
@@ -50,6 +51,23 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 | `jina-code-embeddings-0.5b` | F16 | `not measured` | `not measured` | Rust S1 `0.9612` (`0.9931`) | `not measured` | `not measured` | `not measured` | Rejected (`cc-by-nc-4.0`) |
 
 ---
+
+### 1.3 Head-to-Head vs Kaggle Frontier & Open-Weights LLMs (v1.1.5)
+
+Zero-leakage suite: `cattrs` + `requests` (Python, `n=100` `S1`), `clap` + `ripgrep` (Rust, `n=60` `S1`); executable ground truth; five proxy models (the sixth, `qwen3-next-80b`, is unavailable on this proxy). `P1` is the shipped protocol; `Hybrid` adds a deterministic single-site operator/literal veto.
+
+| Arm | Python `S1` F1 (AUC) | Rust `S1` F1 (AUC) | Python `S4` F1 | Rust `S4` F1 | p50 Metal | $/1k pairs |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `eg-judge` INT8, `P1`, Metal | `0.662` (`0.824`) | `0.789` (`0.991`) | `0.708` | `0.462` | `6.6 ms` / `4.8 ms` | `0.00` |
+| `eg-judge` INT8, `P1`, CPU | `0.662` (`0.824`) | `0.789` (`0.991`) | `0.708` | `0.462` | `24.0 ms` / `18.5 ms` | `0.00` |
+| `Hybrid` (Metal + veto) | `0.662` (`0.824`) | `0.789` (`0.991`) | **`0.976`** | `0.667` | `6.8 ms` / `5.9 ms` | `0.00` |
+| `claude-sonnet-5` (`LLM-Direct`) | `1.000` (`1.000`) | `0.983` (`1.000`) | `1.000` | `1.000` | `906 ms` / `899 ms` | `0.45` |
+| `gemini-3-flash` (`LLM-Direct`) | `1.000` (`1.000`) | `0.983` (`1.000`) | `1.000` | `1.000` | `855 ms` / `828 ms` | `0.13` |
+| `gemini-3.1-flash-lite` (`LLM-Direct`) | `0.969` (`1.000`) | `0.947` (`1.000`) | `1.000` | `0.923` | `979 ms` / `906 ms` | `0.07` |
+| `gpt-5.4-nano` (`LLM-Direct`) | `0.990` (`0.954`) | `0.983` (`0.956`) | `0.963` | `0.923` | `1063 ms` / `946 ms` | `0.04` |
+| `gpt-oss-120b` (`LLM-Direct`) | `0.990` (`0.422`) | `0.983` (`0.364`) | `1.000` | `0.923` | `544 ms` / `493 ms` | `0.06` |
+
+Reading: frontier LLMs separate `S1` pairs almost perfectly at `800–1100 ms`/pair and a non-zero price; `P1` matches them on `S1` recall (`0.92–1.00`) at `~5–7 ms`/pair and `$0`, at lower precision. On the `S4` near-miss band `P1` collapses to an all-`duplicate` verdict (Python `F1 0.708`, Rust `0.462`, every mutant scored above the threshold) while the LLMs stay at `F1 0.92–1.00`; the deterministic single-site veto is what recovers `P1` precision (`0.976` Python, `0.667` Rust) without an API call. `gpt-oss` AUC below `0.5` on `S1` reflects an inverted/uninformative `score` field, not inverted decisions: its F1 is `0.99`. Full matrices, CIs, McNemar, symmetry, repeatability, and self-preference audit: [`2026-12-14_kaggle-llm-head-to-head-benchmark.md`](2026-12-14_kaggle-llm-head-to-head-benchmark.md).
 
 ## 2. Architecture Pivot: Monolithic Multilingual -> Per-Language Registry
 

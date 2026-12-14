@@ -57,6 +57,17 @@ into `bench/.corpus/`; `bench/results/` and `bench/.corpus/` are gitignored.
 Cost is never estimated: every batch records the Kaggle quota delta around it
 (`arm-*.meta.json`).
 
+## Leakage audit
+
+`build_datasets.py --verify` hashes every pair side twice (raw SHA-256 and
+normalised-token SHA-256) and checks both against the repositories' own
+evaluation and training assets: `engram-judge/tests`, `engram-judge/scripts`,
+`engram-judge/docs`, `engram/bench/kaggle-eval/groundtruth`, `engram/bench/corpus`,
+and `engram/tests`. It also rejects the same pair appearing with two labels.
+The counts land in `manifest.json` → `leakage_audit`, and a non-zero count fails
+the gate. The check is not vacuous: a reference document injected into a pair is
+detected (raw and normalised).
+
 ## Known scope limits
 
 The executable-equivalence gate, not a token budget, caps the suite. Rust

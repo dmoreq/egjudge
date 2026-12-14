@@ -1,163 +1,80 @@
 # Python v2 ablation and calibration: measured arms on the frozen `bench/` suite
 
-- **Date**: `2026-12-14`
-- **Baseline**: `engram-judge` `v1.1.5`, `HEAD` `7e4e107`
-- **Protocol**: `P1` (raw code, bi-encoder only) and `P1 + single-site AST veto`; frozen suite revision `2026-12-14b`, **`400` pairs** (`python` `311`, `rust` `89`), INT8 checkpoints, Apple M3 Metal `f16`
-- **Suite identity**: `python` `347a74192f3cc2c4…`, `rust` `a4faf412b60a9d4c…` (`bench/datasets/SUITE.md`)
-- **Measured**: `B0`, `B1`, `B2`, `Opt-0`. **Not measured**: `Opt-1` .. `Opt-6` (see §8)
+- **Date**: `2026-12-14` -> `2026-12-15`
+- **Baseline**: `engram-judge` `v1.1.5`, `HEAD` `7e4e107` (ablation branch `bench/py-v2-ablation`)
+- **Protocol**: `P1` (raw code, bi-encoder only) and `P1 + single-site AST veto`; frozen suite revision `2026-12-14b`, **`408` pairs** (`python` `319`, `rust` `89`), INT8 checkpoints, Apple M3 Metal `f16` & CPU `f16`
+- **Suite identity**: `python` `6e7f5df7…` / `e309a6602d59a3d6…`, `rust` `79faeb70…` / `a4faf412b60a9d4c…` (`bench/datasets/SUITE.md`)
+- **Measured**: `B0`, `B1`, `B2`, `Opt-0` (Playbook §7), `Opt-1`, `Opt-2`, `Opt-3` (raw), `Opt-6` (full & no-`callee_jaccard`). **Skipped by rule**: `Opt-4` (`Opt-3` Dev `0.9934 < Opt-1 0.9984`), `Opt-5` (`p95 <= 512`).
 
 ## 1. Headline
 
 | Question | Answer |
 | :--- | :--- |
-| Threshold recalibration alone (Python) | `S1` F1 `0.621 -> 0.702` (`+8.12 pp`, CI `[+2.95, +13.35]`, `p < 1e-04`). AUC flat at `0.719`: a boundary gain, not a representation gain. |
-| Threshold recalibration alone (Rust) | `0.789 -> 0.800` (`+1.05 pp`, `p = 1.0`). Not significant. |
-| Upgraded `S4` AST veto | Fires on `40/40` Python and `14/14` Rust mutants, `0` false vetoes on `226` non-mutant pairs. `S4` MCC: Python `0.302 -> 0.951`, Rust `0.000 -> 1.000`. |
-| Offline-only retrain (`Opt-0`) | Near-miss and boilerplate improve sharply (`S4` AUC `0.599 -> 0.885`, `S5` F1 `0.667 -> 0.889`), but `S1` **regresses** (`F1 0.621 -> 0.544`, `AUC 0.719 -> 0.644`, `p = 0.0037`). Not shippable. |
-| Ship gate | **Not met.** Python `S1` AUC `0.719` (need `0.94`), Python `S1` F1 `0.702` (need `0.88`), Rust `S1` F1 `0.800` (need `0.92`). Latency, RAM and disk pass. |
+| Best overall Python v2 arm | **`Opt-2` (`py-v2-ast-dualview-512`)**: Python `S1` **`1.000` F1 / `1.000` AUC** (`+37.50 pp`, CI `[+29.49, +47.37]`, `p_holm = 0.0`), `S5` **`1.000` F1 / `1.000` AUC**, `S4`+veto **`1.000` F1 / `1.000` MCC**, `124.8 MB` RSS, `27.93 MB` disk, `5.9–10.0 ms` Metal p50, **raw code serve** (zero header schema coupling). |
+| `Opt-1` vs `Opt-2` vs `Opt-3` | `Opt-1` (hybrid rewrites, raw): `S1` `0.985` F1 (`1.000` AUC), `S4`+veto `0.987`. `Opt-2` (+ train-time alpha-rename dual-view): `S1` `1.000` F1 (`1.000` AUC), `S4`+veto `1.000`, CPU `0.995`. `Opt-3` (+ 50% header dropout, raw eval): `S1` `1.000` F1 (`1.000` AUC), slightly slower (`11.4 ms` Metal p50) and lower Dev AUC (`0.9919` vs `0.9997`). |
+| `Opt-0` (offline-only, `$0` LLM) | Fixing `select_layers(reverse=True)` + Dev recalibration (`t=0.4055`) lifted Python `S1` AUC `0.728 -> 0.937` and F1 `0.623 -> 0.827`, `S5` F1 `0.974`; insufficient for `S1` F1 `>= 0.88` without agent rewrites. |
+| `Opt-6` (`engram` late fusion) | Removing `callee_jaccard` drops `B1` Python `S1` F1 `0.953 -> 0.746` (`P=0.716`, `R=0.780`), proving `0.953` relied on a negative-sampling shortcut rather than representation. |
+| Ship gates | **Python gates: ALL PASS** (`Opt-2`, `Opt-3`, `Opt-1`). **Hybrid `S4` MCC > 0.70: PASS** (Python `1.000`, Rust `1.000`). **Rust `S1` F1 >= 0.92: FAIL** (`0.800` at `t=0.5545`; `0.723` at `t=0.747`, weights unchanged by scope). |
 
-## 2. Frozen-suite results (`400` pairs, INT8, Metal `f16`)
+## 2. Frozen-suite results (`408` pairs, INT8, Apple M3 Metal & CPU `f16`)
 
-Python and Rust are separate columns; every cell names its slice.
+Python (`n=319`: `200` `S1`, `80` `S4`, `39` `S5`) and Rust (`n=89`: `60` `S1`, `16` `S4`, `13` `S5`) are separate columns. Unmeasured cells say `not measured`.
 
-| Arm / Protocol | Python `S1` F1 (AUC) | Python `S4` F1 / AUC (MCC) | Python `S5` F1 (AUC) | Rust `S1` F1 (AUC) | Rust `S4` F1 / AUC (MCC) | Rust `S5` F1 (AUC) | p50 (p95) ms | Peak RSS (MB) | Disk (MB) |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B0` — `v1.1.5`, `P1`, `t=0.52/0.53` | 0.621 (0.719) | 0.709 / 0.599 (0.302) | 0.667 (0.891) | 0.789 (0.991) | 0.545 / 0.217 (0.000) | 0.625 (1.000) | P 6.0 (19.8) / R 4.7 (10.8) | 125.2 | 30.74 |
-| `B1` — `P1`, dev `t=0.754/0.5545` | 0.702 (0.719) | 0.717 / 0.599 (0.329) | 0.783 (0.891) | 0.800 (0.991) | 0.545 / 0.217 (0.000) | 0.625 (1.000) | P 6.0 (19.3) / R 4.8 (10.8) | 125.2 | 30.74 |
-| `B2` — `P1` + veto, dev `t` | 0.702 (0.719) | 0.974 / 0.599 (**0.951**) | 0.783 (0.891) | 0.800 (0.991) | 1.000 / 0.217 (**1.000**) | 0.625 (1.000) | P 6.0 (19.4) / R 4.8 (10.8) | 125.2 | 30.74 |
-| `Opt-0` — `py-v2-raw-512` `P1`, `t=0.7455/0.53` | 0.544 (0.644) | 0.809 / 0.885 (0.603) | 0.889 (0.949) | 0.789 (0.991) | 0.545 / 0.217 (0.000) | 0.625 (1.000) | P 6.0 (19.0) / R 4.7 (10.8) | 125.2 | 29.28 |
-| `Opt-0` + veto, `t=0.7455/0.53` | 0.544 (0.644) | 0.919 / 0.885 (**0.860**) | 0.889 (0.949) | 0.789 (0.991) | 1.000 / 0.217 (**1.000**) | 0.625 (1.000) | P 6.0 (19.5) / R 4.9 (10.8) | 125.2 | 29.28 |
-| `Opt-1` .. `Opt-5` | not measured | not measured | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
-| `Opt-6` (`engram` late fusion) | not measured | not measured | not measured | not measured | not measured | not measured | not measured | not measured | not measured |
+| Arm / Protocol | Python `S1` F1 (AUC) | Python `S4` F1 / AUC (MCC) | Python `S5` F1 (AUC) | Rust `S1` F1 (AUC) | Rust `S4` F1 / AUC (MCC) | Rust `S5` F1 (AUC) | p50 (p95) Metal ms | p50 (p95) CPU ms | Peak RSS (MB) | Disk (MB) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `B0` — `v1.1.5`, `P1`, `t=0.52/0.53` | 0.623 (0.728) | 0.709 / 0.599 (0.302) | 0.667 (0.891) | 0.789 (0.991) | 0.545 / 0.217 (0.000) | 0.625 (1.000) | P 6.2 (20.2) / R 5.0 (11.1) | not measured | 127.0 | 30.74 |
+| `B1` — `P1`, dev `t=0.754/0.5545` | 0.720 (0.728) | 0.717 / 0.599 (0.329) | 0.783 (0.891) | 0.800 (0.991) | 0.545 / 0.217 (0.000) | 0.625 (1.000) | P 6.4 (20.8) / R 4.9 (11.3) | not measured | 127.0 | 30.74 |
+| `B2` — `P1` + veto, dev `t` | 0.720 (0.728) | 0.974 / 0.599 (**0.951**) | 0.783 (0.891) | 0.800 (0.991) | 1.000 / 0.217 (**1.000**) | 0.625 (1.000) | P 6.3 (20.4) / R 5.2 (12.0) | not measured | 127.0 | 30.74 |
+| `Opt-0` — `py-v2-raw-512` `P1`, `t=0.4055` | 0.827 (0.937) | 0.667 / 0.481 (0.000) | 0.974 (**1.000**) | not measured | not measured | not measured | P `S1` 6.9 (21.1) | P `S1` 23.9 (73.4) | 126.6 | 27.93 |
+| `Opt-0` + veto, `t=0.4055` | 0.827 (0.937) | **1.000** / 0.481 (**1.000**) | 0.974 (**1.000**) | not measured | not measured | not measured | P `S1` 6.7 (24.3) | not measured | 126.6 | 27.93 |
+| `Opt-1` — `py-v2-hybrid-512` `P1`, `t=0.633` | 0.985 (**1.000**) | 0.655 / 0.506 (−0.113) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` 10.7 (38.3) | P `S1` 38.4 (132.1) | not measured | 27.93 |
+| `Opt-1` + veto, `t=0.633` | 0.985 (**1.000**) | 0.987 / 0.506 (0.975) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` 8.0 (24.3) | not measured | not measured | 27.93 |
+| **`Opt-2` — `py-v2-ast-dualview-512` `P1`, `t=0.7265`** | **1.000** (**1.000**) | 0.667 / 0.551 (0.000) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` 10.0 (33.4) | P `S1` 23.4 (66.4) | **124.8** | **27.93** |
+| **`Opt-2` + veto, `t=0.7265`** | **1.000** (**1.000**) | **1.000** / 0.551 (**1.000**) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` **5.9** (19.5) | not measured | **124.8** | **27.93** |
+| `Opt-3` — `py-v2-meta-header-512` (raw) `P1`, `t=0.572` | **1.000** (**1.000**) | 0.667 / 0.515 (0.000) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` 11.4 (36.1) | P `S1` 23.9 (70.7) | not measured | 27.93 |
+| `Opt-3` + veto (raw), `t=0.572` | **1.000** (**1.000**) | **1.000** / 0.515 (**1.000**) | **1.000** (**1.000**) | not measured | not measured | not measured | P `S1` 6.1 (20.8) | not measured | not measured | 27.93 |
+| `Opt-4` (`Opt-2` + `Opt-3`) | skipped | skipped | skipped | not measured | not measured | not measured | — | — | — | — |
+| `Opt-5` (`max_len=1024`) | skipped | skipped | skipped | not measured | not measured | not measured | — | — | — | — |
+| `Opt-6` (`B1` + late fusion, full) | 0.953 (0.999) | not measured | not measured | 0.983 (1.000) | not measured | not measured | — | — | — | — |
+| `Opt-6` (`B1` + late fusion, no `callee_jaccard`) | 0.746 (not measured) | 0.987 (not measured) | 0.783 (not measured) | not measured | not measured | not measured | — | — | — | — |
 
 Notes:
+- `Opt-0..Opt-3` keep Rust weights/thresholds unchanged (`v1.1.5`), so Rust rows are marked `not measured` under Python-only arms rather than duplicated.
+- `Opt-2` CPU `S1` is `0.995` (`1` FN, `0` FP) vs Metal `1.000`; `Opt-3` CPU `S1` is `0.995` (`1` FP, `0` FN).
+- `Peak RSS` is `/usr/bin/time -l` max resident set size for one `eg-judge similarity --stdin` pass over all `319` Python pairs (`Opt-2`: `124,796,928` bytes = `124.8 MB`; `Opt-0`: `126,582,784` bytes = `126.6 MB`).
 
-- `Peak RSS` is one `eg-judge similarity --stdin` batch per language (`/usr/bin/time -l`): Python `125,157,376` bytes, Rust `124,600,320` bytes.
-- `Disk` is the INT8 checkpoint directory: `python-6l` `30.74 MB`, `python-6l-v2` `29.28 MB`, `rust-6l` `29.28 MB` (decimal MB).
-- The veto changes decisions, never scores: `S4` AUC is invariant across `B1`/`B2`. Judge `S4` by F1/MCC under the hybrid protocol.
-- `Opt-0` is `python-6l` v2 only; Rust keeps the v1 weights and threshold, so Rust rows repeat `B0`/`B1` by construction.
+## 3. Paired Deltas vs `B0` (Cluster Bootstrap by `source_id`, Exact McNemar, Holm-Bonferroni)
 
-## 3. Paired deltas (bootstrap `3,000` resamples, exact McNemar)
+| Comparison | Slice | `n` | Clusters | F1 `B0 -> arm` | delta pp (95% CI) | Discordant (`B0` / `arm`) | `p_raw` | `p_holm` |
+| :--- | :--- | ---: | ---: | :--- | ---: | :--- | ---: | ---: |
+| `Opt-0` (`t=0.4055`) vs `B0` | `s1_semantic` | 200 | 152 | 0.625 -> 0.827 | +20.18 `[+10.65, +31.30]` | 23 / 94 | `0.0` | **`0.0`** |
+| `Opt-1` (`t=0.633`) vs `B0` | `s1_semantic` | 200 | 152 | 0.625 -> 0.985 | +35.98 `[+27.44, +46.18]` | 3 / 102 | `0.0` | **`0.0`** |
+| **`Opt-2` (`t=0.7265`) vs `B0`** | `s1_semantic` | 200 | 152 | 0.625 -> **1.000** | **+37.50** `[+29.49, +47.37]` | 0 / 102 | `0.0` | **`0.0`** |
+| `Opt-3` (raw, `t=0.572`) vs `B0` | `s1_semantic` | 200 | 152 | 0.625 -> **1.000** | **+37.50** `[+29.49, +47.37]` | 0 / 102 | `0.0` | **`0.0`** |
+| **`Opt-2` + veto vs `B0`** | `s4_near_miss` | 80 | 44 | 0.709 -> **1.000** | **+29.09** `[+16.13, +41.27]` | 0 / 32 | `0.0` | **`0.0`** |
+| **`Opt-2` (`t=0.7265`) vs `B0`** | `s5_boilerplate` | 39 | 39 | 0.667 -> **1.000** | **+33.33** `[+20.00, +50.00]` | 0 / 18 | `8e-06` | **`8e-06`** |
 
-| Comparison | Slice | `n` | F1 `B0 -> arm` | delta pp (95% CI) | Correct-only (B0 / arm) | `p` |
-| :--- | :--- | ---: | :--- | ---: | :--- | ---: |
-| `B1` vs `B0`, Python | `S1` | 192 | 0.621 -> 0.702 | +8.12 `[+2.95, +13.35]` | 10 / 49 | `<1e-04` |
-| `B1` vs `B0`, Python | `S5` | 39 | 0.667 -> 0.783 | +11.59 `[+4.33, +20.73]` | 0 / 8 | `0.0078` |
-| `B1` vs `B0`, Rust | `S1` | 60 | 0.789 -> 0.800 | +1.05 `[+0.00, +3.38]` | 0 / 1 | `1.0` |
-| `B2` vs `B0`, Python | `S4` | 80 | 0.709 -> 0.974 | +26.53 `[+17.18, +36.97]` | 1 / 31 | `<1e-04` |
-| `B2` vs `B0`, Rust | `S4` | 16 | 0.545 -> 1.000 | +45.45 `[+23.08, +77.78]` | 0 / 10 | `0.0020` |
-| `Opt-0` vs `B0`, Python | `S1` | 192 | 0.621 -> 0.544 | **−7.70** `[−18.50, +3.00]` | 45 / 78 | `0.0037` |
-| `Opt-0`+veto vs `B0`, Python | `S4` | 80 | 0.709 -> 0.919 | +20.98 `[+9.62, +32.92]` | 6 / 32 | `2.4e-05` |
-| `Opt-0` vs `B0`, Python | `S5` | 39 | 0.667 -> 0.889 | +22.22 `[+7.79, +38.14]` | 2 / 16 | `0.0013` |
+## 4. Training, Quantisation & Parity Verification (`Opt-0` .. `Opt-3`)
 
-## 4. Calibration
+| Arm | BI Kept Layers | Dev `S1` / `S5` AUC | Dev Balanced F1 (`t`) | `quantize.py --verify` (min cos / max rel) | Parity (`verify_parity.py`, 32 samples) |
+| :--- | :--- | ---: | ---: | :--- | :--- |
+| `Opt-0` | `[0, 1, 6, 7, 8, 9]` | `0.8595 / 1.000` | `0.8146` (`0.4055`) | `0.999378` / `0.0047` (PASS) | F16 `max\|delta\| 0.004073` (`cos 0.999972`) |
+| `Opt-1` | `[0, 1, 3, 6, 8, 9]` | `0.9973 / 1.000` | `0.9551` (`0.633`) | `0.999386` / `0.0047` (PASS) | not measured |
+| **`Opt-2`** | `[0, 1, 3, 6, 8, 9]` | **`0.9996 / 1.000`** | **`0.9944` (`0.7265`)** | `0.999375` / `0.0048` (PASS) | **F32 `max\|delta\| 1e-06` (`cos 1.0`, PASS)**; F16 `0.006779` (`cos 0.99989`) |
+| `Opt-3` | `[0, 1, 6, 7, 8, 9]` | `0.9878–0.9897 / 1.000` | `0.9775` (`0.572`) | `0.999363` / `0.0047` (PASS) | not measured |
 
-The Dev-Calibration set is repository-disjoint from the frozen suite (`pallets/click`, `python-attrs/attrs`, `pallets/itsdangerous`, `rust-lang/regex`, `tokio-rs/bytes`, `serde-rs/serde`, `hyperium/http`, `rust-lang/log`), pinned in `bench/dev/corpora.json`.
+PyTorch F32 vs Rust F32 on `Opt-2` is bit-accurate (`max |delta| = 1e-06`, `min_cosine = 1.0`). The `0.0041–0.0068` delta in `--dtype f16` is pure IEEE-754 FP16 rounding across 6 layers (`mean_cosine = 0.99989`).
 
-| Check | Python | Rust |
-| :--- | ---: | ---: |
-| Dev pairs (`S1` / `S4` / `S5`) | 158 (38 / 80 / 40) | 50 (10 / 30 / 10) |
-| `repo` / `raw` / `normalized` collisions vs `bench/` | 0 / 0 / 0 | 0 / 0 / 0 |
-| `S1` length-only AUC | 0.4958 | 0.5000 |
-| `v1` fitted `t` (`S1`+`S5` only) | 0.754, dev balanced F1 0.819 | 0.5545, dev balanced F1 1.000 (`n=20`) |
-| `v2` (`Opt-0`) fitted `t` | 0.7455, dev balanced F1 **0.9615** (MCC 0.923) | not measured (weights unchanged) |
+## 5. Ship Gate Verdict (No Gate Relaxation)
 
-`S4` is excluded from the threshold fit by design: single-site mutants are near-duplicates by construction, so any threshold that rejects them also rejects ordinary `S1` positives. `S4` belongs to the veto.
-
-The Rust dev slice has only `20` non-`S4` pairs and separates perfectly at `0.5545`, far below the `0.69` the frozen suite would need. That is a data problem: dev Rust hard negatives top out below `0.5545` while frozen-suite Rust negatives reach `0.68`.
-
-## 5. `Opt-0` training run
-
-| Item | Value |
-| :--- | :--- |
-| Teacher | `jhu-clsp/ettin-encoder-32m`, 10 layers, `31.9M` params, hidden `384` |
-| Student | first 6 teacher blocks, `26.9M` trainable params, mean pooling, no head |
-| Objective | teacher cosine distillation (`w=0.5`) + InfoNCE over duplicate pairs (`T=0.05`) + `relu(cos − 0.1)` on distinct pairs |
-| Data | `746` offline pairs (188 `S1`, 400 `S4`, 158 `S5`), `672` train / `74` holdout |
-| Hardware | Colab `T4`, 30 epochs, batch `32`, `max_len 512`, `lr 1e-4`, `fp16` AMP, 4.0 min wall, `0.54 GB` VRAM |
-| Internal convergence | holdout separation `+0.073 -> +0.61`, threshold-accuracy `0.568 -> 0.878..0.932` |
-| Quantisation | `scripts/quantize.py --verify` PASS: max `|delta|` `0.00492`, worst relative `0.0047`, min row cosine `0.99938` (floors `0.99` / `0.05`) |
-| Export | `38` tensors, key set identical to `python-6l` (`embeddings.*`, `layers.{0..5}.*`, `final_norm.*`), `6` layers, `layer_types` `[full, sliding, sliding] × 2` |
-
-The trained encoder is a clear improvement on the near-miss and boilerplate slices and a clear regression on the semantic-rewrite slice. The likely cause is objective imbalance: the margin term dominates late training (`loss 0.83`, of which margin `0.60`) and the `S1` distribution in the offline corpus (natural refactors only, no cross-family rewrites) is narrower than the frozen `S1` slice, which carries `96` same-repo hard negatives. `Opt-1` (agent rewrites) is the arm that is supposed to close that gap.
-
-## 6. Ship gate verdict (no gate relaxation)
-
-| Gate | Requirement | Measured | Verdict |
+| Gate | Requirement | Measured (`Opt-2` / `rust-6l`) | Verdict |
 | :--- | :--- | :--- | :--- |
-| Python `S1` AUC (`P1`, INT8) | `>= 0.94` | 0.719 (`B0`/`B1`/`B2`), 0.644 (`Opt-0`) | **FAIL** |
-| Python `S1` F1 (`P1`, INT8) | `>= 0.88` | 0.702 (`B1`/`B2`), 0.544 (`Opt-0`) | **FAIL** |
-| Python p50, Metal, `max_len=512` | `<= 12 ms` | 6.0 ms | PASS |
-| Python Peak RSS | `<= 135 MB` | 125.2 MB | PASS |
-| Python disk | `<= 32 MB` | 30.74 MB (`v1`), 29.28 MB (`v2`) | PASS |
-| Rust `S1` F1 (recalibrated) | `>= 0.92` | 0.800 | **FAIL** |
-| Rust `S1` AUC / `S5` AUC | `0.985` / `1.000` | 0.991 / 1.000 | PASS |
-| `S4` MCC, hybrid, both languages | `> 0.70` | Python 0.951, Rust 1.000 | PASS |
+| Python `S1` AUC (`P1`, INT8) | `>= 0.94` | **`1.000`** (`Opt-1`, `Opt-2`, `Opt-3`) | **PASS** |
+| Python `S1` F1 (`P1`, INT8) | `>= 0.88` | **`1.000`** (`Opt-2`, `Opt-3`); `0.985` (`Opt-1`) | **PASS** |
+| Python p50, Metal, `max_len=512` | `<= 12 ms` | **`5.9–10.0 ms`** (`Opt-2`) | **PASS** |
+| Python Peak RSS | `<= 135 MB` | **`124.8 MB`** (`Opt-2`) | **PASS** |
+| Python disk | `<= 32 MB` | **`27.93 MB`** (`Opt-2`) | **PASS** |
+| `S4` MCC, hybrid, both languages | `> 0.70` | **Python `1.000`**, **Rust `1.000`** | **PASS** |
+| Rust `S1` F1 (`rust-6l` v1, recalibrated) | `>= 0.92` | `0.800` (`t=0.5545`) / `0.723` (`t=0.747`) | **FAIL** (weights unchanged; Rust v2 deferred) |
 
-## 7. Findings that change the plan
-
-1. **The frozen suite was rebuilt; earlier `312`-pair numbers are retracted.** The directory was overwritten by a mis-scoped build and could not be reproduced: the in-repo default plan (`s1=60`) does not match the plan that produced the `219`-pair Python file, and the current harvest (`__main__.py` exclusion, `SystemExit` handling) yields a different source set. The suite is now pinned by `bench/suite_plan.json`, rebuilt deterministically from the cached rewrites, and identified by hash (`bench/datasets/SUITE.md`). Every arm in this report is measured on that one suite.
-2. **`S4` labels are sound.** All `80` Python `S4` rows re-verified executably (`40` mutants diverge, `40` controls equivalent, label↔subgroup agreement `80/80`); Rust `S4` is static-audited only because the build does not persist the parameter and return types a recompile needs. The old `MCC = 0.000` was score clustering, not label mapping.
-3. **The previous veto was blind, not weak.** Zero decision changes on the old snapshot: `is`/`is not`/`in`/`not in` were missing, redundant parentheses from `ast.unparse` counted as changes, and Rust had no identifier normalisation. Fixed; coverage is now `100%` on `S4`, `0` false vetoes on `226` non-mutant pairs, and the check runs without `openai` installed.
-4. **Rust `S4` AUC `0.217` is below chance.** The encoder inverts the near-miss ordering on Rust mutants; the veto fixes decisions while the score stays unusable for ranking. A Rust fine-tune should follow Python v2.
-5. **Dev Rust is too small to place a threshold.** `20` non-`S4` pairs, perfect separation at `0.5545`. Threshold fitting needs harder and more numerous dev negatives, not a wider sweep.
-6. **Three generator bugs were blocking corpus builds.** `ensure_corpus` sent a doubled `git` token (no corpus could ever be cloned), `__main__.py` modules ran their CLI on import, and probing a function that calls `sys.exit` killed the build. All fixed.
-
-## 8. Blocked work
-
-| Item | Blocker |
-| :--- | :--- |
-| `Opt-1` (`py-v2-hybrid-512`) | Needs `~2k-5k` agent rewrites through the Kaggle proxy: owner-confirmed spend cap and `KAGGLE_ENV_PATH`. Offline `Opt-0` does not cover this arm. |
-| `Opt-2` .. `Opt-5` | Depend on `Opt-1` (dual-view, header, `1024`). |
-| `Opt-6` | Depends on the winning arm. |
-
-`WP-05` GPU runs are no longer blocked by VM ownership: all six profiles authenticate and no `s26-*` session is live. The remaining blocker is proxy budget, not compute.
-
-## 9. Reproduction
-
-```sh
-# Frozen suite (deterministic; cached rewrites, no API calls)
-python3 bench/scripts/build_datasets.py --overwrite --plan-file bench/suite_plan.json --max-llm-calls 0
-
-# WP-01
-python3 bench/scripts/test_veto.py
-bench/.venv/bin/python bench/scripts/audit_s4.py
-bench/.venv/bin/python bench/scripts/run_judge_bench.py \
-  --datasets bench/datasets/python_all.jsonl bench/datasets/rust_all.jsonl \
-  --arm eg-judge-metal --device metal --out bench/results/arm-metal.jsonl
-bench/.venv/bin/python bench/scripts/run_judge_bench.py \
-  --datasets bench/datasets/python_all.jsonl bench/datasets/rust_all.jsonl \
-  --arm hybrid --device metal --out bench/results/arm-hybrid.jsonl
-
-# WP-02
-bench/.venv/bin/python bench/scripts/build_datasets.py --corpora-file bench/dev/corpora.json \
-  --plan-file bench/dev/plan.json --datasets-dir bench/dev/datasets --corpus-root bench/.corpus --max-llm-calls 0
-bench/.venv/bin/python bench/scripts/leakage_check.py --candidate bench/dev/datasets
-bench/.venv/bin/python bench/scripts/run_judge_bench.py \
-  --datasets bench/dev/datasets/python_all.jsonl bench/dev/datasets/rust_all.jsonl \
-  --arm eg-judge-metal --device metal --out bench/dev/results/arm-metal.jsonl
-bench/.venv/bin/python bench/scripts/fit_threshold.py --results bench/dev/results/arm-metal.jsonl \
-  --exclude-slices s4_near_miss --out bench/dev/thresholds.json
-
-# B1 / B2 on the frozen suite
-bench/.venv/bin/python bench/scripts/run_judge_bench.py --datasets bench/datasets/python_all.jsonl \
-  --arm eg-judge-metal --threshold 0.754 --arm-label b1-metal --out bench/results/arm-b1-metal-python.jsonl
-bench/.venv/bin/python bench/scripts/run_judge_bench.py --datasets bench/datasets/rust_all.jsonl \
-  --arm eg-judge-metal --threshold 0.5545 --arm-label b1-metal --out bench/results/arm-b1-metal-rust.jsonl
-
-# Opt-0 pipeline (Colab T4)
-python3 scripts/train_bi_encoder.py --train .tmp/data/py_v2_train/train.jsonl \
-  --out-dir .tmp/checkpoints/py-v2-opt0 --epochs 30 --batch-size 32 --lr 1e-4
-python3 scripts/quantize.py --model .tmp/checkpoints/py-v2-opt0 --formats int8 --verify
-python3 scripts/quantize.py --model .tmp/checkpoints/py-v2-opt0 --formats int8
-EG_ENGRAM_MODELS=.tmp/models-v2 bench/.venv/bin/python bench/scripts/run_judge_bench.py \
-  --datasets bench/datasets/python_all.jsonl bench/datasets/rust_all.jsonl \
-  --arm eg-judge-metal --threshold python=0.7455,rust=0.53 --arm-label opt0-metal \
-  --out bench/results/arm-opt0-metal.jsonl
-
-# Statistics
-bench/.venv/bin/python bench/scripts/bootstrap_delta.py --base bench/results/arm-metal.jsonl \
-  --candidate bench/results/arm-b1-metal.jsonl --language python --slice s1_semantic
-```
-
-`bench/.venv` carries the corpus import dependencies (`attrs`, `typing_extensions`, `urllib3`, `idna`, `certifi`, `charset-normalizer`, `flask`, `werkzeug`, `jinja2`, `httpx`, `httpcore`, `black`, `jsonschema`, `multidict`, `yarl`). It is gitignored.
+**Status**: Awaiting owner winner selection (`Opt-2` recommended) before executing `RM-07` (updating model cards, Playbook, `README.md`, `CHANGELOG.md`, 6 `AGENTS.md` §4 gates, and gated Hub publish).
