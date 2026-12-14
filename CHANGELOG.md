@@ -3,6 +3,16 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.4] - 2026-12-14
+
+### Fixed
+- Registry containment & schema validation (`src/languages.rs`): enforce `schema == 1`, forward-slash relative `dir` containment inside canonicalized root, and persist inferred `default`; include `max_len` in `languages` output.
+- `serve` protocol & lifecycle (`src/serve.rs`, `src/run.rs`, `src/bi_encoder.rs`): validate `ServeEnvelope` before loading checkpoints, isolate `recipe_threshold`, share one `DeviceChoice`, bound `Encoders` LRU capacity to `2`, and convert inference errors to `decision: "error"` verdicts.
+- Model & I/O safety (`src/config.rs`, `src/model/encoder.rs`, `src/model/attention.rs`, `src/model/mod.rs`, `src/batch.rs`): validate encoder dims/heads, split 2-slot RoPE cache, narrow cached `local_mask`, reject non-finite pooled embeddings, and fix exact-cap `read_bounded`.
+
+### Removed
+- Obsolete BigCloneBench/owl scripts (`scripts/eval_owl.py`, `scripts/eval_token_diff.py`, `scripts/fetch_bigclonebench.py`) and legacy `.q4`/`owl-int4` defaults from docs and scripts.
+
 ## [1.1.3] - 2026-12-14
 
 ### Added
