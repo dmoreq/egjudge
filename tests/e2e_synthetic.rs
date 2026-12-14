@@ -152,6 +152,10 @@ fn quantise_rows(tensor: &Tensor) -> (Tensor, Tensor) {
         }
         scales.push(scale);
     }
+    assert!(
+        bytes.iter().any(|byte| *byte >= 128),
+        "a symmetric INT8 fixture must store at least one negative value as a U8 >= 128"
+    );
     let device = &Device::Cpu;
     let q8 = Tensor::from_vec(bytes, (rows, cols), device).expect("q8 tensor");
     let scale = Tensor::from_vec(scales, rows, device).expect("scale tensor");
@@ -282,7 +286,8 @@ fn command(model: &Path, args: &[&str]) -> Command {
     command
         .arg("--model")
         .arg(model)
-        .args(["--device", "cpu"])
+        .args(["--device", "cpu", "--dtype", "f16"])
+        .env_remove("EG_ENGRAM_LANGUAGE")
         .args(args);
     command
 }
@@ -366,8 +371,9 @@ fn similarity_reports_decision_for_one_pair_and_a_batch() {
         ],
     ));
     assert_eq!(single.len(), 1, "{single:?}");
-    assert!(single[0]["decision"].is_string(), "{}", single[0]);
-    assert!(single[0]["similarity"].is_number(), "{}", single[0]);
+    assert_eq!(single[0]["decision"], "duplicate", "{}", single[0]);
+    let score = single[0]["similarity"].as_f64().expect("similarity number");
+    assert!((-1.0..=1.0).contains(&score), "similarity {score}");
 
     let batch = run_stdin(
         &model,
@@ -376,9 +382,10 @@ fn similarity_reports_decision_for_one_pair_and_a_batch() {
     );
     let lines = verdicts(batch);
     assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(lines[0]["decision"], "distinct", "{}", lines[0]);
     for (index, line) in lines.iter().enumerate() {
-        assert!(line["decision"].is_string(), "{line}");
-        assert!(line["similarity"].is_number(), "{line}");
+        let score = line["similarity"].as_f64().expect("similarity number");
+        assert!((-1.0..=1.0).contains(&score), "{line}");
         assert_eq!(line["index"].as_u64(), Some(index as u64), "{line}");
     }
 }
@@ -446,8 +453,13 @@ fn serve_recovers_from_bad_lines_and_exits_zero_on_eof() {
 #[test]
 fn f16_and_int8_checkpoints_agree() {
     let fixture = Fixture::new();
-    let f16 = verdicts(run(&fixture.arm("f16"), &["embed", "--text", TEXT]));
-    let int8 = verdicts(run(&fixture.arm("int8"), &["embed", "--text", TEXT]));
+    // Longer than the 16-token window (radius 8), so the sliding layer really masks keys.
+    let long = (0..24).map(|_| TEXT).collect::<Vec<_>>().join(" ");
+    let f16 = verdicts(run(&fixture.arm("f16"), &["embed", "--text", &long]));
+    let int8 = verdicts(run(&fixture.arm("int8"), &["embed", "--text", &long]));
+    assert_eq!((f16.len(), int8.len()), (1, 1), "{f16:?} {int8:?}");
+    assert_normalised(&f16[0]);
+    assert_normalised(&int8[0]);
     let agreement = cosine(&embedding(&f16[0]), &embedding(&int8[0]));
     assert!(
         agreement >= 0.99,
