@@ -287,7 +287,7 @@ test/gate outputs.
 
 ## 9. Execution Record (`v1.1.5`, `2026-12-14`)
 
-Baseline `13615c7` (v1.1.4) -> release candidate `93205d0` (v1.1.5). Queue `WP-01`..`WP-08` executed; `WP-06` was benchmark-gated and rejected.
+Baseline `13615c7` (v1.1.4) -> `23a89e3` (v1.1.5): 20 commits, version bump at `93205d0`, review fixes through `23a89e3`. Queue `WP-01`..`WP-08` executed; `WP-06` was benchmark-gated and rejected.
 
 | WP | Commit | Outcome | Verification |
 | :--- | :--- | :--- | :--- |
