@@ -125,29 +125,51 @@ impl ModelConfig {
     pub fn load(dir: &Path) -> Result<Self> {
         let encoder_path = dir.join("encoder").join("config.json");
         let meta_path = dir.join("lazy.json");
-        let encoder_text = std::fs::read_to_string(&encoder_path)
-            .map_err(|e| Error::Model(format!("{}: {e}", encoder_path.display())))?;
-        let meta_text = std::fs::read_to_string(&meta_path)
-            .map_err(|e| Error::Model(format!("{}: {e}", meta_path.display())))?;
+        let encoder_text = crate::batch::read_regular_capped(&encoder_path, 256 * 1024)
+            .map_err(|e| Error::Model(e.to_string()))?;
+        let meta_text = crate::batch::read_regular_capped(&meta_path, 256 * 1024)
+            .map_err(|e| Error::Model(e.to_string()))?;
         let encoder: EncoderConfig = serde_json::from_str(&encoder_text)
             .map_err(|e| Error::Model(format!("{}: {e}", encoder_path.display())))?;
         let meta: LazyMeta = serde_json::from_str(&meta_text)
             .map_err(|e| Error::Model(format!("{}: {e}", meta_path.display())))?;
-        if !encoder
-            .hidden_size
-            .is_multiple_of(encoder.num_attention_heads)
-        {
-            return Err(Error::Model(format!(
-                "hidden_size {} is not divisible by num_attention_heads {}",
-                encoder.hidden_size, encoder.num_attention_heads
-            )));
-        }
+        validate_encoder(&encoder)?;
         Ok(Self { encoder, meta })
     }
 
     pub fn prefix(&self) -> &str {
         self.meta.weight_prefix.as_deref().unwrap_or("encoder")
     }
+}
+
+fn validate_encoder(encoder: &EncoderConfig) -> Result<()> {
+    if encoder.vocab_size == 0
+        || encoder.hidden_size == 0
+        || encoder.num_attention_heads == 0
+        || encoder.num_hidden_layers > 256
+        || encoder.hidden_size.checked_mul(3).is_none()
+        || encoder.intermediate_size.checked_mul(2).is_none()
+    {
+        return Err(Error::Model(
+            "invalid encoder dimensions or layer count".to_string(),
+        ));
+    }
+    if !encoder
+        .hidden_size
+        .is_multiple_of(encoder.num_attention_heads)
+    {
+        return Err(Error::Model(format!(
+            "hidden_size {} is not divisible by num_attention_heads {}",
+            encoder.hidden_size, encoder.num_attention_heads
+        )));
+    }
+    let head_dim = encoder.head_dim();
+    if head_dim < 2 || !head_dim.is_multiple_of(2) {
+        return Err(Error::Model(format!(
+            "head_dim {head_dim} must be even and >= 2"
+        )));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -185,5 +207,17 @@ mod tests {
         assert!(!cfg.is_global_layer(1));
         assert!(!cfg.is_global_layer(2));
         assert!(cfg.is_global_layer(3));
+    }
+
+    #[test]
+    fn validate_encoder_rejects_zero_dims_and_huge_layers() {
+        let mut cfg = parse(r#"["full_attention"]"#);
+        cfg.hidden_size = 0;
+        cfg.num_attention_heads = 0;
+        assert!(super::validate_encoder(&cfg).is_err());
+
+        let mut huge = parse(r#"["full_attention"]"#);
+        huge.num_hidden_layers = 1_000_000;
+        assert!(super::validate_encoder(&huge).is_err());
     }
 }

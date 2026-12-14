@@ -10,20 +10,23 @@
 //! with a `decision: "error"` verdict and keeps the session alive — one bad
 //! request must never kill the pipe for the callers behind it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 
+use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::batch::{read_bounded, validate_pair, validate_text, PairPayload, TextPayload};
 use crate::bi_encoder::BiEncoder;
+use crate::device::DeviceChoice;
 use crate::error::{Error, Result};
 use crate::languages::Registry;
-use crate::run::ServeOptions;
+use crate::run::{resolve_max_len, resolve_threshold, ServeOptions};
 
 /// Upper bound on one request line. Lines beyond it answer `error` instead of
 /// growing memory without bound.
 const MAX_LINE_BYTES: usize = 256 * 1024;
+const MAX_LOADED_ENCODERS: usize = 2;
 
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
@@ -32,9 +35,24 @@ pub enum ServeRequest {
     Embed(TextPayload),
 }
 
-/// Parse and validate one request line without touching the model: pure
+#[derive(Debug, serde::Deserialize)]
+pub struct ServeEnvelope {
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(flatten)]
+    pub payload: ServeRequest,
+}
+
+#[derive(Serialize)]
+struct TaggedServeVerdict<'a, T> {
+    language: &'a str,
+    #[serde(flatten)]
+    body: &'a T,
+}
+
+/// Parse and validate one request envelope without touching the model: pure
 /// protocol handling, testable without a checkpoint.
-pub fn parse_request(line: &str) -> Result<ServeRequest> {
+pub fn parse_envelope(line: &str) -> Result<ServeEnvelope> {
     if line.is_empty() {
         return Err(Error::Input("empty request line".into()));
     }
@@ -43,55 +61,62 @@ pub fn parse_request(line: &str) -> Result<ServeRequest> {
             "request line exceeds the {MAX_LINE_BYTES}-byte cap"
         )));
     }
-    let request: ServeRequest =
+    let envelope: ServeEnvelope =
         serde_json::from_str(line).map_err(|e| Error::Input(format!("request line: {e}")))?;
-    match &request {
+    match &envelope.payload {
         ServeRequest::Similarity(pair) => validate_pair(&pair.text_a, &pair.text_b)?,
         ServeRequest::Embed(item) => validate_text(&item.text)?,
     }
-    Ok(request)
+    Ok(envelope)
 }
 
-/// Language named on this line, if any. Parsed separately so the payload types stay minimal.
-fn requested_language(line: &str) -> Option<String> {
-    serde_json::from_str::<Value>(line).ok().and_then(|value| {
-        value
-            .get("language")
-            .and_then(Value::as_str)
-            .map(str::to_string)
-    })
+/// Parse and validate one request payload without touching the model.
+pub fn parse_request(line: &str) -> Result<ServeRequest> {
+    Ok(parse_envelope(line)?.payload)
 }
 
-/// Encoders are built on first use and reused for the rest of the session.
+/// Encoders are built on first use and reused with bounded LRU capacity.
 struct Encoders {
     registry: Registry,
     options: ServeOptions,
+    device: Option<DeviceChoice>,
     loaded: HashMap<String, BiEncoder>,
+    order: VecDeque<String>,
 }
 
 impl Encoders {
+    fn touch(&mut self, name: &str) {
+        self.order.retain(|k| k != name);
+        self.order.push_back(name.to_string());
+    }
+
     fn get(&mut self, requested: Option<&str>) -> Result<(String, &mut BiEncoder)> {
         let language = self.registry.resolve(requested)?;
         let name = language.name.to_string();
         if !self.loaded.contains_key(&name) {
-            let threshold = language
-                .threshold
-                .or(self.options.recipe_threshold)
-                .unwrap_or(0.5);
-            let max_len = self
-                .options
-                .max_len
-                .or(language.max_len)
-                .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN);
-            let encoder = BiEncoder::load(
+            if self.device.is_none() {
+                self.device = Some(DeviceChoice::select(self.options.preference)?);
+            }
+            let choice = self.device.as_ref().expect("just initialized");
+            let threshold =
+                resolve_threshold(None, language.threshold, self.options.recipe_threshold);
+            let max_len = resolve_max_len(self.options.max_len, language.max_len);
+            let encoder = BiEncoder::load_on_device(
                 &language.dir,
-                self.options.preference,
+                choice.device.clone(),
+                choice.name,
                 self.options.dtype,
                 threshold,
                 max_len,
             )?;
+            if self.loaded.len() >= MAX_LOADED_ENCODERS {
+                if let Some(evict) = self.order.pop_front() {
+                    self.loaded.remove(&evict);
+                }
+            }
             self.loaded.insert(name.clone(), encoder);
         }
+        self.touch(&name);
         let encoder = self.loaded.get_mut(&name).expect("just inserted");
         Ok((name, encoder))
     }
@@ -103,7 +128,9 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
     let mut encoders = Encoders {
         registry,
         options,
+        device: None,
         loaded: HashMap::new(),
+        order: VecDeque::new(),
     };
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
@@ -116,9 +143,9 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
             return Ok(());
         }
         let verdict = if exceeded {
-            error_verdict(&format!(
+            serde_json::to_string(&error_verdict(&format!(
                 "request line exceeds the {MAX_LINE_BYTES}-byte cap"
-            ))
+            )))?
         } else {
             let line = String::from_utf8_lossy(&raw);
             dispatch_line(&mut encoders, line.trim())?
@@ -128,23 +155,34 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
     }
 }
 
-fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<Value> {
-    let language = requested_language(line).or_else(|| encoders.options.language.clone());
+fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<String> {
+    let envelope = match parse_envelope(line) {
+        Ok(env) => env,
+        Err(err) => return Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+    };
+    let language = envelope
+        .language
+        .or_else(|| encoders.options.language.clone());
     let (name, encoder) = match encoders.get(language.as_deref()) {
         Ok(pair) => pair,
-        Err(err) => return Ok(error_verdict(&err.to_string())),
+        Err(err) => return Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
     };
-    let mut verdict = match parse_request(line) {
-        Ok(ServeRequest::Similarity(pair)) => {
-            serde_json::to_value(encoder.similarity(&pair.text_a, &pair.text_b)?)?
-        }
-        Ok(ServeRequest::Embed(item)) => {
-            serde_json::to_value(encoder.embed_verdict(&item.text, None)?)?
-        }
-        Err(err) => return Ok(error_verdict(&err.to_string())),
-    };
-    verdict["language"] = json!(name);
-    Ok(verdict)
+    match envelope.payload {
+        ServeRequest::Similarity(pair) => match encoder.similarity(&pair.text_a, &pair.text_b) {
+            Ok(verdict) => Ok(serde_json::to_string(&TaggedServeVerdict {
+                language: &name,
+                body: &verdict,
+            })?),
+            Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+        },
+        ServeRequest::Embed(item) => match encoder.embed_verdict(&item.text, None) {
+            Ok(verdict) => Ok(serde_json::to_string(&TaggedServeVerdict {
+                language: &name,
+                body: &verdict,
+            })?),
+            Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+        },
+    }
 }
 
 fn error_verdict(message: &str) -> Value {
@@ -210,12 +248,29 @@ mod tests {
     #[test]
     fn language_field_is_read_without_disturbing_the_payload() {
         let line = "{\"language\":\"python\",\"text_a\":\"a\",\"text_b\":\"b\"}";
-        assert_eq!(requested_language(line).as_deref(), Some("python"));
-        let request = parse_request(line).unwrap();
-        assert!(matches!(request, ServeRequest::Similarity(_)));
-        assert_eq!(
-            requested_language("{\"text_a\":\"a\",\"text_b\":\"b\"}"),
-            None
-        );
+        let env = parse_envelope(line).unwrap();
+        assert_eq!(env.language.as_deref(), Some("python"));
+        assert!(matches!(env.payload, ServeRequest::Similarity(_)));
+        let no_lang = parse_envelope("{\"text_a\":\"a\",\"text_b\":\"b\"}").unwrap();
+        assert_eq!(no_lang.language, None);
+    }
+
+    #[test]
+    fn malformed_json_is_rejected_before_encoder_load() {
+        let mut encoders = Encoders {
+            registry: Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
+            options: ServeOptions {
+                language: Some("rust".into()),
+                preference: crate::device::DevicePreference::Cpu,
+                dtype: candle_core::DType::F32,
+                recipe_threshold: None,
+                max_len: None,
+            },
+            device: None,
+            loaded: HashMap::new(),
+            order: VecDeque::new(),
+        };
+        let out = dispatch_line(&mut encoders, "not-json").unwrap();
+        assert!(out.contains("\"decision\":\"error\""), "{out}");
     }
 }

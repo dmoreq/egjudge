@@ -31,11 +31,7 @@ pub enum TokEmbeddings {
 
 impl TokEmbeddings {
     pub fn load(vb: &VarBuilder, cfg: &EncoderConfig, prefix: &str, dtype: DType) -> CResult<Self> {
-        let name = if prefix.is_empty() {
-            "embeddings.tok_embeddings".to_string()
-        } else {
-            format!("{prefix}.embeddings.tok_embeddings")
-        };
+        let name = qualify(prefix, "embeddings.tok_embeddings");
         let weight_pp = vb.pp(&name).pp("weight");
         if weight_pp.contains_tensor("q8") && weight_pp.contains_tensor("scale") {
             let q8 = weight_pp.get_unchecked_dtype("q8", DType::U8)?;
@@ -95,11 +91,7 @@ impl EncoderModel {
         // hand the tensor map to `from_tensors` instead.
         let raw = candle_core::safetensors::load(&weights, &device)
             .map_err(|e| Error::Model(format!("{}: {e}", weights.display())))?;
-        let embed_key = if config.prefix().is_empty() {
-            "embeddings.tok_embeddings.weight".to_string()
-        } else {
-            format!("{}.embeddings.tok_embeddings.weight", config.prefix())
-        };
+        let embed_key = qualify(config.prefix(), "embeddings.tok_embeddings.weight");
         let tensors = load_tensors(raw, dtype, &embed_key)?;
         let vb = VarBuilder::from_tensors(tensors, dtype, &device);
         let encoder = Encoder::load(vb, &config.encoder, config.prefix())?;
@@ -143,9 +135,42 @@ impl EncoderModel {
             Pooling::Mean => batch.mean(0)?,
         };
         let pooled = pooled.to_dtype(DType::F32)?.to_vec1::<f32>()?;
-        let norm = pooled.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
-        Ok(pooled.iter().map(|v| v / norm).collect())
+        l2_normalize(&pooled)
     }
+}
+
+fn l2_normalize(pooled: &[f32]) -> Result<Vec<f32>> {
+    if !pooled.iter().all(|v| v.is_finite()) {
+        return Err(Error::Model("non-finite embedding values".into()));
+    }
+    let norm = pooled.iter().map(|v| v * v).sum::<f32>().sqrt().max(1e-12);
+    Ok(pooled.iter().map(|v| v / norm).collect())
+}
+
+pub(super) fn qualify(prefix: &str, suffix: &str) -> String {
+    if prefix.is_empty() {
+        suffix.to_string()
+    } else {
+        format!("{prefix}.{suffix}")
+    }
+}
+
+/// Additive band mask: `0` inside `|i - j| <= radius`, `-inf` outside.
+pub(super) fn band_mask(
+    seq: usize,
+    radius: usize,
+    device: &Device,
+    dtype: DType,
+) -> CResult<Tensor> {
+    let mut values = vec![0f32; seq * seq];
+    for i in 0..seq {
+        for j in 0..seq {
+            if i.abs_diff(j) > radius {
+                values[i * seq + j] = f32::NEG_INFINITY;
+            }
+        }
+    }
+    Tensor::from_vec(values, (seq, seq), device)?.to_dtype(dtype)
 }
 
 /// Rebuild dense tensors from `.q8` + `.scale` pairs in one pass into `dtype`.
@@ -276,5 +301,53 @@ mod tests {
         );
         let err = load_tensors(raw, DType::F32, "embeddings.tok_embeddings.weight").unwrap_err();
         assert!(err.to_string().contains("q8 without scale"), "{err}");
+    }
+
+    #[test]
+    fn l2_normalize_rejects_non_finite_values() {
+        assert!(l2_normalize(&[1.0, f32::NAN]).is_err());
+        assert!(l2_normalize(&[f32::INFINITY, 0.0]).is_err());
+        let ok = l2_normalize(&[3.0, 4.0]).unwrap();
+        assert!((ok[0] - 0.6).abs() < 1e-6);
+        assert!((ok[1] - 0.8).abs() < 1e-6);
+    }
+
+    #[test]
+    fn unpack_int8_f16_handles_signed_min_128() {
+        let device = Device::Cpu;
+        let q = Tensor::from_vec(vec![128u8, 127], (1, 2), &device).unwrap();
+        let s = Tensor::from_vec(vec![0.5f32], (1,), &device).unwrap();
+        let out = unpack_int8(&q, &s, DType::F16)
+            .unwrap()
+            .to_dtype(DType::F32)
+            .unwrap()
+            .to_vec2::<f32>()
+            .unwrap();
+        assert!((out[0][0] - (-64.0)).abs() < 1e-3);
+        assert!((out[0][1] - 63.5).abs() < 1e-3);
+    }
+
+    #[test]
+    fn band_mask_allows_radius_and_rejects_beyond() {
+        let device = Device::Cpu;
+        let mask = band_mask(5, 1, &device, DType::F32).unwrap();
+        let values = mask.to_vec2::<f32>().unwrap();
+        assert_eq!(values[0][0], 0.0);
+        assert_eq!(values[0][1], 0.0);
+        assert!(values[0][2].is_infinite() && values[0][2] < 0.0);
+        assert_eq!(values[4][3], 0.0);
+        assert!(values[4][2].is_infinite());
+    }
+
+    #[test]
+    fn band_mask_narrow_matches_exact_length() {
+        let device = Device::Cpu;
+        let big = band_mask(64, 4, &device, DType::F32).unwrap();
+        let narrowed = big.narrow(0, 0, 17).unwrap().narrow(1, 0, 17).unwrap();
+        let exact = band_mask(17, 4, &device, DType::F32).unwrap();
+        assert_eq!(
+            narrowed.to_vec2::<f32>().unwrap(),
+            exact.to_vec2::<f32>().unwrap()
+        );
     }
 }

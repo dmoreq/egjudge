@@ -312,3 +312,74 @@ fn language_flag_is_accepted_before_the_model_loads() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("model error"), "{stderr}");
 }
+
+#[test]
+fn serve_recovers_from_malformed_and_oversized_lines_then_exits_zero_on_eof() {
+    let mut child = Command::new(binary())
+        .args(["serve", "--model", "/nonexistent/eg-judge-model"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        stdin.write_all(b"not-json\n").expect("write malformed");
+        let oversized = vec![b'a'; 260 * 1024];
+        stdin.write_all(&oversized).expect("write oversized");
+        stdin.write_all(b"\n").expect("write newline");
+    }
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "{stdout}");
+    assert!(lines[0].contains("\"decision\":\"error\""), "{}", lines[0]);
+    assert!(lines[1].contains("exceeds"), "{}", lines[1]);
+}
+
+#[test]
+fn registry_rejects_traversal_backslash_absolute_and_symlink_escape() {
+    let base = std::env::temp_dir().join(format!("eg-judge-reg-{}", std::process::id()));
+    let outside = base.join("outside");
+    let root = base.join("root");
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::create_dir_all(root.join("ok")).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(&outside, root.join("link")).unwrap();
+
+    for bad in ["/tmp", "../outside", r"sub\escape", "link"] {
+        std::fs::write(
+            root.join("index.json"),
+            format!(r#"{{"schema":1,"languages":{{"python":{{"dir":{bad:?}}}}}}}"#),
+        )
+        .unwrap();
+        let output = Command::new(binary())
+            .args(["languages", "--model"])
+            .arg(&root)
+            .output()
+            .expect("run");
+        assert_eq!(output.status.code(), Some(1), "expected exit 1 for {bad}");
+    }
+
+    std::fs::create_dir_all(root.join("rust-6l")).unwrap();
+    std::fs::write(
+        root.join("index.json"),
+        r#"{"schema":1,"languages":{"rust":{"dir":"rust-6l","threshold":0.53}}}"#,
+    )
+    .unwrap();
+    let output = Command::new(binary())
+        .args(["languages", "--model"])
+        .arg(&root)
+        .output()
+        .expect("run");
+    assert!(output.status.success());
+    let text = String::from_utf8_lossy(&output.stdout);
+    let val: serde_json::Value = serde_json::from_str(text.trim()).unwrap();
+    assert_eq!(val["default"], "rust");
+    assert_eq!(val["languages"][0]["default"], true);
+    assert_eq!(val["languages"][0]["max_len"], 512);
+
+    let _ = std::fs::remove_dir_all(&base);
+}

@@ -13,9 +13,9 @@
 //! checkpoint and for every existing caller.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
 
@@ -26,7 +26,7 @@ pub const FALLBACK_LANGUAGE: &str = "python";
 pub struct LanguageSpec {
     /// Checkpoint directory, relative to the registry root.
     pub dir: String,
-    /// Checkpoint label echoed in verdicts.
+    /// Checkpoint label metadata (registry description); EmbedVerdict echoes lazy.json checkpoint.
     #[serde(default)]
     pub checkpoint: Option<String>,
     /// Decision threshold fitted on that language's dev slice.
@@ -55,6 +55,25 @@ fn default_schema() -> u32 {
 pub struct Registry {
     root: PathBuf,
     index: Index,
+    has_index: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct RegistryDescription<'a> {
+    pub schema: u32,
+    pub root: String,
+    pub default: &'a str,
+    pub languages: Vec<LanguageDescription<'a>>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LanguageDescription<'a> {
+    pub language: &'a str,
+    pub dir: &'a str,
+    pub checkpoint: Option<&'a str>,
+    pub threshold: Option<f64>,
+    pub max_len: usize,
+    pub default: bool,
 }
 
 impl Registry {
@@ -77,45 +96,19 @@ impl Registry {
                         },
                     )]),
                 },
+                has_index: false,
             });
         }
-        let text = std::fs::read_to_string(&path)
+        let canon_root = std::fs::canonicalize(root)
+            .map_err(|e| Error::Input(format!("{}: {e}", root.display())))?;
+        let text = crate::batch::read_regular_capped(&path, 256 * 1024)?;
+        let mut index: Index = serde_json::from_str(&text)
             .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
-        let index: Index = serde_json::from_str(&text)
-            .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
-        if index.languages.is_empty() {
-            return Err(Error::Input(format!(
-                "{}: languages is empty",
-                path.display()
-            )));
-        }
-        for (name, spec) in &index.languages {
-            if let Some(threshold) = spec.threshold {
-                if !(0.0..=1.0).contains(&threshold) {
-                    return Err(Error::Input(format!(
-                        "{}: {name}.threshold must be in [0, 1], got {threshold}",
-                        path.display()
-                    )));
-                }
-            }
-        }
-        let default = index.default.clone().unwrap_or_else(|| {
-            index
-                .languages
-                .keys()
-                .next()
-                .cloned()
-                .unwrap_or_else(|| FALLBACK_LANGUAGE.to_string())
-        });
-        if !index.languages.contains_key(&default) {
-            return Err(Error::Input(format!(
-                "{}: default language {default:?} is not listed",
-                path.display()
-            )));
-        }
+        validate_index(&path, &canon_root, &mut index)?;
         Ok(Self {
-            root: root.to_path_buf(),
+            root: canon_root,
             index,
+            has_index: true,
         })
     }
 
@@ -132,9 +125,15 @@ impl Registry {
                 self.names().join(", ")
             ))
         })?;
+        let dir = if self.has_index {
+            validate_relative_dir(&self.root, &spec.dir)
+                .map_err(|msg| Error::Input(format!("{name}.dir: {msg}")))?
+        } else {
+            self.root.join(&spec.dir)
+        };
         Ok(Language {
             name: name.to_string(),
-            dir: self.root.join(&spec.dir),
+            dir,
             checkpoint: spec.checkpoint.clone(),
             threshold: spec.threshold,
             max_len: spec.max_len,
@@ -145,24 +144,97 @@ impl Registry {
         self.index.languages.keys().cloned().collect()
     }
 
-    pub fn describe(&self) -> serde_json::Value {
-        let mut entries = Vec::new();
-        for (name, spec) in &self.index.languages {
-            entries.push(serde_json::json!({
-                "language": name,
-                "dir": spec.dir,
-                "checkpoint": spec.checkpoint,
-                "threshold": spec.threshold.map(|t| (f64::from(t) * 10_000.0).round() / 10_000.0),
-                "default": Some(name.as_str()) == self.index.default.as_deref(),
-            }));
+    pub fn describe(&self) -> RegistryDescription<'_> {
+        let default = self.default_language();
+        let languages = self
+            .index
+            .languages
+            .iter()
+            .map(|(name, spec)| LanguageDescription {
+                language: name.as_str(),
+                dir: spec.dir.as_str(),
+                checkpoint: spec.checkpoint.as_deref(),
+                threshold: spec
+                    .threshold
+                    .map(|t| (f64::from(t) * 10_000.0).round() / 10_000.0),
+                max_len: spec
+                    .max_len
+                    .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN),
+                default: name.as_str() == default,
+            })
+            .collect();
+        RegistryDescription {
+            schema: self.index.schema,
+            root: self.root.display().to_string(),
+            default,
+            languages,
         }
-        serde_json::json!({
-            "schema": self.index.schema,
-            "root": self.root.display().to_string(),
-            "default": self.default_language(),
-            "languages": entries,
-        })
     }
+}
+
+fn validate_index(path: &Path, canon_root: &Path, index: &mut Index) -> Result<()> {
+    if index.schema != 1 {
+        return Err(Error::Input(format!(
+            "{}: unsupported schema {} (expected 1)",
+            path.display(),
+            index.schema
+        )));
+    }
+    if index.languages.is_empty() {
+        return Err(Error::Input(format!(
+            "{}: languages is empty",
+            path.display()
+        )));
+    }
+    for (name, spec) in &index.languages {
+        validate_relative_dir(canon_root, &spec.dir)
+            .map_err(|msg| Error::Input(format!("{}: {name}.dir: {msg}", path.display())))?;
+        if let Some(threshold) = spec.threshold {
+            if !(0.0..=1.0).contains(&threshold) {
+                return Err(Error::Input(format!(
+                    "{}: {name}.threshold must be in [0, 1], got {threshold}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    let default = index.default.clone().unwrap_or_else(|| {
+        index
+            .languages
+            .keys()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| FALLBACK_LANGUAGE.to_string())
+    });
+    if !index.languages.contains_key(&default) {
+        return Err(Error::Input(format!(
+            "{}: default language {default:?} is not listed",
+            path.display()
+        )));
+    }
+    index.default = Some(default);
+    Ok(())
+}
+
+fn validate_relative_dir(canon_root: &Path, raw: &str) -> std::result::Result<PathBuf, String> {
+    if raw.is_empty() || raw.contains('\\') {
+        return Err("must be a non-empty forward-slash relative path".to_string());
+    }
+    let rel = Path::new(raw);
+    if rel.is_absolute() {
+        return Err("absolute paths are forbidden".to_string());
+    }
+    for component in rel.components() {
+        if !matches!(component, Component::Normal(_) | Component::CurDir) {
+            return Err("parent or root path traversal is forbidden".to_string());
+        }
+    }
+    let joined = canon_root.join(rel);
+    let canon = std::fs::canonicalize(&joined).map_err(|e| format!("{}: {e}", joined.display()))?;
+    if !canon.starts_with(canon_root) {
+        return Err("symlink escapes registry root".to_string());
+    }
+    Ok(canon)
 }
 
 /// One resolved language: where its checkpoint lives and how to decide.

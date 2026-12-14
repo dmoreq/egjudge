@@ -16,8 +16,7 @@ pub struct Recipe {
 
 impl Recipe {
     pub fn load(path: &Path) -> Result<Self> {
-        let text = std::fs::read_to_string(path)
-            .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
+        let text = crate::batch::read_regular_capped(path, 256 * 1024)?;
         let recipe: Recipe = serde_json::from_str(&text)
             .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
         if let Some(threshold) = recipe.threshold {

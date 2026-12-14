@@ -18,8 +18,7 @@
 //!
 //! Attention runs in the model dtype (F16 for the shipped checkpoints); the dense reference used
 //! by the tests is F32. `chunked_matches_dense_band` pins the chunk geometry in F32 and the shipped
-//! F16 rounding separately, and `scripts/exp/rust_parity_check.py` gates the F16 runtime against the
-//! PyTorch F32 reference (`max |delta| 1.381e-3`, AUC identical, allowance `2e-3`).
+//! F16 rounding separately.
 
 use candle_core::{DType, Device, Result as CResult, Tensor, D};
 
@@ -49,24 +48,20 @@ impl ChunkedSwa {
             )));
         }
         let window = block + 2 * radius;
-        let mut interior = vec![f32::NEG_INFINITY; heads * block * window];
-        let mut first = vec![f32::NEG_INFINITY; heads * block * window];
-        for h in 0..heads {
-            for i in 0..block {
-                for j in 0..window {
-                    if i <= j && j <= i + 2 * radius {
-                        interior[(h * block + i) * window + j] = 0.0;
-                        if j >= radius {
-                            first[(h * block + i) * window + j] = 0.0;
-                        }
+        let mut interior = vec![f32::NEG_INFINITY; block * window];
+        let mut first = vec![f32::NEG_INFINITY; block * window];
+        for i in 0..block {
+            for j in 0..window {
+                if i <= j && j <= i + 2 * radius {
+                    interior[i * window + j] = 0.0;
+                    if j >= radius {
+                        first[i * window + j] = 0.0;
                     }
                 }
             }
         }
-        let shape = (1, heads, block, window);
-        // Masks take the runtime dtype. F16 is kept because it is measurably faster in the batched
-        // call and passes the parity gate: `max |delta| 1.381e-3` vs the PyTorch F32 reference and
-        // an identical AUC, against the `2e-3` allowance. `rust_parity_check.py` is the guard.
+        let shape = (1, 1, block, window);
+        // Masks take the runtime dtype (F16 for shipped checkpoints) and broadcast across heads.
         Ok(Self {
             block,
             radius,
@@ -86,94 +81,102 @@ impl ChunkedSwa {
             )));
         }
         let out_dtype = q.dtype();
-        let radius = self.radius;
-        let block = self.block;
-        let window = block + 2 * radius;
-        // Left pad `radius`, right pad `radius + block` so every full block's key window fits and
-        // the last block can shrink to `tail + radius`.
-        let k_pad = pad_seq(k, radius, radius + block)?;
-        let v_pad = pad_seq(v, radius, radius + block)?;
-
-        // Classify the blocks: interior ones can be batched, edge ones need their own call.
-        let mut interior: Vec<usize> = Vec::new();
-        let mut edge: Vec<usize> = Vec::new();
-        let mut start = 0;
-        while start < seq {
-            let take = (seq - start).min(block);
-            // `take == 1` hits the vector kernel, which ignores the mask; `start == 0` needs the
-            // leading-pad exclusion; a short key window needs the tail slice.
-            if take == 1 || start == 0 || start + block + radius > seq {
-                edge.push(start);
-            } else {
-                interior.push(start);
-            }
-            start += block;
-        }
-
-        let mut outs: Vec<(usize, Tensor)> = Vec::with_capacity(edge.len() + 1);
-        if !interior.is_empty() {
-            let batch = interior.len();
-            let stacked = |x: &Tensor, len: usize| -> CResult<Tensor> {
-                let parts = interior
-                    .iter()
-                    .map(|&offset| x.narrow(2, offset, len))
-                    .collect::<CResult<Vec<_>>>()?;
-                let refs: Vec<&Tensor> = parts.iter().collect();
-                Tensor::cat(&refs, 0)
-            };
-            let q_batch = stacked(q, block)?;
-            let k_batch = stacked(&k_pad, window)?;
-            let v_batch = stacked(&v_pad, window)?;
-            // A batch stride of 0 keeps one physical mask for every block, so batching adds no
-            // mask memory. `start_offset` stays 0 on every mask passed to `sdpa`.
-            let mask = self
-                .mask_interior
-                .broadcast_as((batch, self.heads, block, window))?;
-            let out =
-                candle_nn::ops::sdpa(&q_batch, &k_batch, &v_batch, Some(&mask), false, scale, 1.0)?;
-            for (index, &offset) in interior.iter().enumerate() {
-                outs.push((offset, out.narrow(0, index, 1)?.contiguous()?));
-            }
-        }
-        for &offset in &edge {
-            let take = (seq - offset).min(block);
-            if take == 1 {
-                // Candle's Metal SDPA takes a single-query "vector" kernel that ignores the mask,
-                // so a one-row block would attend to the whole key window. Compute that row against
-                // exactly its band instead.
-                outs.push((offset, self.single_row(q, k, v, offset, scale)?));
-                continue;
-            }
-            // Never let a block read past the last real key: a block whose queries end within
-            // `radius` of the sequence end would otherwise see zero-padded tail keys that the band
-            // still admits.
-            let key_len = (seq - offset + radius).min(window);
-            debug_assert!(key_len <= window && take <= key_len);
-            let base = if offset == 0 {
-                &self.mask_first
-            } else {
-                &self.mask_interior
-            };
-            let mask = base
-                .narrow(2, 0, take)?
-                .narrow(3, 0, key_len)?
-                .contiguous()?;
+        let k_pad = pad_seq(k, self.radius, self.radius + self.block)?;
+        let v_pad = pad_seq(v, self.radius, self.radius + self.block)?;
+        let (interior, edge) = self.partition_blocks(seq);
+        let mut outs = Vec::with_capacity(edge.len() + 1);
+        self.forward_interior(q, &k_pad, &v_pad, &interior, scale, &mut outs)?;
+        for offset in edge {
             outs.push((
                 offset,
-                candle_nn::ops::sdpa(
-                    &q.narrow(2, offset, take)?.contiguous()?,
-                    &k_pad.narrow(2, offset, key_len)?.contiguous()?,
-                    &v_pad.narrow(2, offset, key_len)?.contiguous()?,
-                    Some(&mask),
-                    false,
-                    scale,
-                    1.0,
-                )?,
+                self.forward_edge(q, k, v, &k_pad, &v_pad, seq, offset, scale)?,
             ));
         }
         outs.sort_by_key(|(offset, _)| *offset);
         let refs: Vec<&Tensor> = outs.iter().map(|(_, tensor)| tensor).collect();
         Tensor::cat(&refs, 2)?.to_dtype(out_dtype)
+    }
+
+    fn partition_blocks(&self, seq: usize) -> (Vec<usize>, Vec<usize>) {
+        let mut interior = Vec::new();
+        let mut edge = Vec::new();
+        let mut start = 0;
+        while start < seq {
+            let take = (seq - start).min(self.block);
+            if take == 1 || start == 0 || start + self.block + self.radius > seq {
+                edge.push(start);
+            } else {
+                interior.push(start);
+            }
+            start += self.block;
+        }
+        (interior, edge)
+    }
+
+    fn forward_interior(
+        &self,
+        q: &Tensor,
+        k_pad: &Tensor,
+        v_pad: &Tensor,
+        interior: &[usize],
+        scale: f32,
+        outs: &mut Vec<(usize, Tensor)>,
+    ) -> CResult<()> {
+        if interior.is_empty() {
+            return Ok(());
+        }
+        let window = self.block + 2 * self.radius;
+        let q_batch = stack_slices(q, interior, self.block)?;
+        let k_batch = stack_slices(k_pad, interior, window)?;
+        let v_batch = stack_slices(v_pad, interior, window)?;
+        let mask =
+            self.mask_interior
+                .broadcast_as((interior.len(), self.heads, self.block, window))?;
+        let out =
+            candle_nn::ops::sdpa(&q_batch, &k_batch, &v_batch, Some(&mask), false, scale, 1.0)?;
+        for (index, &offset) in interior.iter().enumerate() {
+            outs.push((offset, out.narrow(0, index, 1)?.contiguous()?));
+        }
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn forward_edge(
+        &self,
+        q: &Tensor,
+        k: &Tensor,
+        v: &Tensor,
+        k_pad: &Tensor,
+        v_pad: &Tensor,
+        seq: usize,
+        offset: usize,
+        scale: f32,
+    ) -> CResult<Tensor> {
+        let take = (seq - offset).min(self.block);
+        if take == 1 {
+            return self.single_row(q, k, v, offset, scale);
+        }
+        let window = self.block + 2 * self.radius;
+        let key_len = (seq - offset + self.radius).min(window);
+        let base = if offset == 0 {
+            &self.mask_first
+        } else {
+            &self.mask_interior
+        };
+        let mask = base
+            .narrow(2, 0, take)?
+            .narrow(3, 0, key_len)?
+            .broadcast_as((1, self.heads, take, key_len))?
+            .contiguous()?;
+        candle_nn::ops::sdpa(
+            &q.narrow(2, offset, take)?.contiguous()?,
+            &k_pad.narrow(2, offset, key_len)?.contiguous()?,
+            &v_pad.narrow(2, offset, key_len)?.contiguous()?,
+            Some(&mask),
+            false,
+            scale,
+            1.0,
+        )
     }
 
     /// Dense attention for a single query row against exactly its band `[start - radius, start]`.
@@ -194,6 +197,15 @@ impl ChunkedSwa {
         let att = candle_nn::ops::softmax_last_dim(&att)?;
         att.matmul(&v_band)
     }
+}
+
+fn stack_slices(x: &Tensor, offsets: &[usize], len: usize) -> CResult<Tensor> {
+    let parts = offsets
+        .iter()
+        .map(|&offset| x.narrow(2, offset, len))
+        .collect::<CResult<Vec<_>>>()?;
+    let refs: Vec<&Tensor> = parts.iter().collect();
+    Tensor::cat(&refs, 0)
 }
 
 /// Zero-pad a `(1, heads, seq, dim)` tensor along the sequence dimension.
@@ -221,23 +233,10 @@ pub fn dense_band_attention(
     let seq = q.dim(D::Minus2)?;
     let att = q.matmul(&k.transpose(D::Minus2, D::Minus1)?)?;
     let att = (att * f64::from(scale))?;
-    let mask = band_mask(seq, radius, q.device(), q.dtype())?;
+    let mask = super::band_mask(seq, radius, q.device(), q.dtype())?.reshape((1, 1, seq, seq))?;
     let att = att.broadcast_add(&mask)?;
     let att = candle_nn::ops::softmax_last_dim(&att)?;
     att.matmul(v)
-}
-
-/// `0` inside `|i - j| <= radius`, `-inf` outside, shape `(1, 1, seq, seq)`.
-fn band_mask(seq: usize, radius: usize, device: &Device, dtype: DType) -> CResult<Tensor> {
-    let mut values = vec![0f32; seq * seq];
-    for i in 0..seq {
-        for j in 0..seq {
-            if i.abs_diff(j) > radius {
-                values[i * seq + j] = f32::NEG_INFINITY;
-            }
-        }
-    }
-    Tensor::from_vec(values, (1, 1, seq, seq), device)?.to_dtype(dtype)
 }
 
 #[cfg(all(test, target_os = "macos"))]

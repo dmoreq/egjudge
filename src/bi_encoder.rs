@@ -15,6 +15,10 @@ use crate::model::EncoderModel;
 use crate::tokenizer::PromptTokenizer;
 
 pub const DEFAULT_BI_MAX_LEN: usize = 512;
+pub const MAX_BI_MAX_LEN: usize = 8192;
+
+const LENGTH_PENALTY_TIERS: &[(usize, f32)] = &[(8, 0.72), (16, 0.88), (32, 0.96)];
+const DIVERSITY_PENALTY_TIERS: &[(f32, f32)] = &[(0.55, 0.85), (0.75, 0.94)];
 
 #[derive(Debug, Serialize)]
 pub struct EmbedVerdict {
@@ -54,19 +58,37 @@ impl BiEncoder {
         threshold: f32,
         max_len: usize,
     ) -> Result<Self> {
+        let choice = DeviceChoice::select(preference)?;
+        Self::load_on_device(
+            model_dir,
+            choice.device,
+            choice.name,
+            dtype,
+            threshold,
+            max_len,
+        )
+    }
+
+    pub fn load_on_device(
+        model_dir: &Path,
+        device: candle_core::Device,
+        device_name: &'static str,
+        dtype: candle_core::DType,
+        threshold: f32,
+        max_len: usize,
+    ) -> Result<Self> {
         if !(0.0..=1.0).contains(&threshold) {
             return Err(Error::Input(format!(
                 "threshold must be in [0, 1], got {threshold}"
             )));
         }
-        let choice = DeviceChoice::select(preference)?;
-        let model = EncoderModel::load(model_dir, choice.device, choice.name, dtype)?;
+        let model = EncoderModel::load(model_dir, device, device_name, dtype)?;
         let tokenizer = PromptTokenizer::load(model_dir, &model.config().encoder)?;
         Ok(Self {
             model,
             tokenizer,
             threshold,
-            max_len: max_len.max(8),
+            max_len: max_len.clamp(8, MAX_BI_MAX_LEN),
         })
     }
 
@@ -158,15 +180,10 @@ pub fn syntax_factor(first: &str, second: &str) -> f32 {
     let left = word_tokens(first);
     let right = word_tokens(second);
     let shorter = left.len().min(right.len());
-    let mut factor = if shorter < 8 {
-        0.72
-    } else if shorter < 16 {
-        0.88
-    } else if shorter < 32 {
-        0.96
-    } else {
-        1.0
-    };
+    let len_factor = LENGTH_PENALTY_TIERS
+        .iter()
+        .find(|(limit, _)| shorter < *limit)
+        .map_or(1.0, |(_, f)| *f);
     let diversity = |tokens: &[String]| -> f32 {
         if tokens.is_empty() {
             return 1.0;
@@ -177,14 +194,11 @@ pub fn syntax_factor(first: &str, second: &str) -> f32 {
         seen.len() as f32 / tokens.len() as f32
     };
     let repetition = diversity(&left).min(diversity(&right));
-    factor *= if repetition < 0.55 {
-        0.85
-    } else if repetition < 0.75 {
-        0.94
-    } else {
-        1.0
-    };
-    factor
+    let div_factor = DIVERSITY_PENALTY_TIERS
+        .iter()
+        .find(|(limit, _)| repetition < *limit)
+        .map_or(1.0, |(_, f)| *f);
+    len_factor * div_factor
 }
 
 /// Cosine similarity for already L2-normalised vectors is a dot product; clamp to [-1, 1].

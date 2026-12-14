@@ -37,9 +37,10 @@ pub struct Encoder {
     final_norm: FusedNorm,
     local_mask: Option<Arc<Tensor>>,
     swa: Option<ChunkedSwa>,
-    /// Cached RoPE tables, keyed by `(seq, theta)`. The shipped configs use one theta for both
-    /// attention kinds, so this is usually a single shared pair.
-    rope: RopeCache,
+    /// Cached RoPE tables per attention kind: local and global stay independent
+    /// even when their theta values differ.
+    local_rope: RopeCache,
+    global_rope: RopeCache,
     local_radius: usize,
     head_dim: usize,
     n_heads: usize,
@@ -95,7 +96,8 @@ impl Encoder {
             final_norm,
             local_mask: None,
             swa: None,
-            rope: None,
+            local_rope: None,
+            global_rope: None,
             local_radius: cfg.local_radius(),
             head_dim: cfg.head_dim(),
             n_heads: cfg.num_attention_heads,
@@ -115,36 +117,60 @@ impl Encoder {
             return Ok(None);
         }
         if let Some(mask) = &self.local_mask {
-            if mask.dim(0)? == seq {
+            let cap = mask.dim(0)?;
+            if cap == seq {
                 return Ok(Some(Arc::clone(mask)));
             }
+            if cap > seq {
+                return Ok(Some(Arc::new(mask.narrow(0, 0, seq)?.narrow(1, 0, seq)?)));
+            }
         }
-        let mask = Arc::new(band_mask(seq, self.local_radius, device, self.dtype)?);
+        let mask = Arc::new(super::band_mask(
+            seq,
+            self.local_radius,
+            device,
+            self.dtype,
+        )?);
         self.local_mask = Some(Arc::clone(&mask));
         Ok(Some(mask))
     }
 
-    /// RoPE tables covering at least `seq` positions at `theta`, cached across calls.
-    ///
-    /// `candle_nn::rotary_emb::rope` accepts tables longer than the sequence, so one allocation up
-    /// to `ROPE_FLOOR` serves every shorter call. This removes the near-100% miss rate of the old
-    /// exact-length cache without narrowing per call.
-    fn resolve_rope(&mut self, seq: usize, theta: f64, device: &Device) -> CResult<RopeTables> {
+    fn resolve_ropes(
+        &mut self,
+        seq: usize,
+        needs_local: bool,
+        needs_global: bool,
+        device: &Device,
+    ) -> CResult<(Option<RopeTables>, Option<RopeTables>)> {
+        let shared_theta = self.local_theta == self.global_theta;
         let capacity = seq.max(ROPE_FLOOR);
-        if let Some((cached, cached_theta, tables)) = &self.rope {
-            if *cached >= capacity && *cached_theta == theta {
-                return Ok(Arc::clone(tables));
-            }
-        }
-        let table = Arc::new(rope_tables(
-            capacity,
-            self.head_dim,
-            theta,
-            device,
-            self.dtype,
-        )?);
-        self.rope = Some((capacity, theta, Arc::clone(&table)));
-        Ok(table)
+        let local_rope = if needs_local {
+            Some(resolve_rope_slot(
+                &mut self.local_rope,
+                capacity,
+                self.head_dim,
+                self.local_theta,
+                device,
+                self.dtype,
+            )?)
+        } else {
+            None
+        };
+        let global_rope = if !needs_global {
+            None
+        } else if shared_theta && local_rope.is_some() {
+            local_rope.clone()
+        } else {
+            Some(resolve_rope_slot(
+                &mut self.global_rope,
+                capacity,
+                self.head_dim,
+                self.global_theta,
+                device,
+                self.dtype,
+            )?)
+        };
+        Ok((local_rope, global_rope))
     }
 
     /// Whether the chunked sliding-window path applies. When it does, the dense `(seq, seq)` band
@@ -175,35 +201,13 @@ impl Encoder {
         let needs_local = self.layers.iter().any(|l| l.local);
         let needs_global = self.layers.iter().any(|l| !l.local);
         let use_swa = self.swa_eligible(seq, needs_local, device);
-        // Skip the dense mask entirely on the chunked path; it was previously built and uploaded
-        // every time the sequence length changed even though the swa branch ignored it.
         let local_mask = if use_swa {
             None
         } else {
             self.resolve_local_mask(seq, needs_local, device)?
         };
-        let shared_theta = self.local_theta == self.global_theta;
-        // One pair of tables serves both layer kinds when the theta matches. Build it whenever
-        // either kind exists, so an all-global or all-local body never resolves to `None`.
-        let shared = if shared_theta && (needs_local || needs_global) {
-            Some(self.resolve_rope(seq, self.local_theta, device)?)
-        } else {
-            None
-        };
-        let local_rope = if !needs_local {
-            None
-        } else if shared.is_some() {
-            shared.clone()
-        } else {
-            Some(self.resolve_rope(seq, self.local_theta, device)?)
-        };
-        let global_rope = if !needs_global {
-            None
-        } else if shared_theta {
-            shared
-        } else {
-            Some(self.resolve_rope(seq, self.global_theta, device)?)
-        };
+        let (local_rope, global_rope) =
+            self.resolve_ropes(seq, needs_local, needs_global, device)?;
         if use_swa {
             self.ensure_swa(device)?;
         }
@@ -230,18 +234,17 @@ impl EncoderLayer {
         let layer_vb = vb.pp(qualify(prefix, &format!("layers.{index}")));
         let hidden = cfg.hidden_size;
         let eps = cfg.layer_norm_eps;
+        let attn_norm_name = qualify(prefix, &format!("layers.{index}.attn_norm"));
+        // ModernBERT keeps one post-norm layer: layer 0 ships no `attn_norm` tensor.
+        let attn_norm = if index == 0 && !vb.contains_tensor(&format!("{attn_norm_name}.weight")) {
+            None
+        } else {
+            Some(FusedNorm::load(vb.clone(), &attn_norm_name, hidden, eps)?)
+        };
         Ok(Self {
             attn: Attention::load(&layer_vb.pp("attn"), cfg)?,
             mlp: Mlp::load(&layer_vb.pp("mlp"), cfg)?,
-            // ModernBERT keeps one post-norm layer: layer 0 ships no `attn_norm` tensor.
-            // Load it if present and fall back to the post-norm ordering otherwise.
-            attn_norm: FusedNorm::load(
-                vb.clone(),
-                &qualify(prefix, &format!("layers.{index}.attn_norm")),
-                hidden,
-                eps,
-            )
-            .ok(),
+            attn_norm,
             mlp_norm: FusedNorm::load(
                 vb.clone(),
                 &qualify(prefix, &format!("layers.{index}.mlp_norm")),
@@ -301,29 +304,32 @@ impl Attention {
         let k = candle_nn::rotary_emb::rope(&qkv.get(1)?.contiguous()?, cos, sin)?;
         let v = qkv.get(2)?.contiguous()?;
         let scale = (self.head_dim as f64).powf(-0.5);
-        // Global layers need no mask in the single-sequence path, so they take candle's fused
-        // SDPA kernel on Metal. Sliding-window layers use the exact chunked path when it is
-        // available (Metal and long enough); otherwise they fall back to the explicit softmax with
-        // the additive band mask, which is also the CPU path.
         let out = if let Some(swa) = swa {
             swa.forward(&q, &k, &v, scale as f32)?
+        } else if xs.device().is_metal() && local_mask.is_none() {
+            candle_nn::ops::sdpa(&q, &k, &v, None, false, scale as f32, 1.0)?
         } else {
-            match (xs.device().is_metal(), local_mask) {
-                (true, None) => candle_nn::ops::sdpa(&q, &k, &v, None, false, scale as f32, 1.0)?,
-                _ => {
-                    let att = ((q * scale)?.matmul(&k.transpose(D::Minus2, D::Minus1)?))?;
-                    let att = match local_mask {
-                        Some(mask) => att.broadcast_add(mask)?,
-                        None => att,
-                    };
-                    let att = candle_nn::ops::softmax_last_dim(&att)?;
-                    att.matmul(&v)?
-                }
-            }
+            dense_attention(&q, &k, &v, local_mask, scale)?
         };
         let out = out.transpose(1, 2)?.reshape((b, seq, d))?;
         out.apply(&self.proj)
     }
+}
+
+fn dense_attention(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    local_mask: Option<&Tensor>,
+    scale: f64,
+) -> CResult<Tensor> {
+    let att = (q * scale)?.matmul(&k.transpose(D::Minus2, D::Minus1)?)?;
+    let att = match local_mask {
+        Some(mask) => att.broadcast_add(mask)?,
+        None => att,
+    };
+    let att = candle_nn::ops::softmax_last_dim(&att)?;
+    att.matmul(v)
 }
 
 impl Mlp {
@@ -353,25 +359,24 @@ impl Mlp {
     }
 }
 
-fn qualify(prefix: &str, suffix: &str) -> String {
-    if prefix.is_empty() {
-        suffix.to_string()
-    } else {
-        format!("{prefix}.{suffix}")
-    }
-}
+use super::qualify;
 
-/// Additive band mask: `0` inside `|i - j| <= radius`, `-inf` outside.
-fn band_mask(seq: usize, radius: usize, device: &Device, dtype: DType) -> CResult<Tensor> {
-    let mut values = vec![0f32; seq * seq];
-    for i in 0..seq {
-        for j in 0..seq {
-            if i.abs_diff(j) > radius {
-                values[i * seq + j] = f32::NEG_INFINITY;
-            }
+fn resolve_rope_slot(
+    slot: &mut RopeCache,
+    capacity: usize,
+    head_dim: usize,
+    theta: f64,
+    device: &Device,
+    dtype: DType,
+) -> CResult<RopeTables> {
+    if let Some((cached, cached_theta, tables)) = slot {
+        if *cached >= capacity && *cached_theta == theta {
+            return Ok(Arc::clone(tables));
         }
     }
-    Tensor::from_vec(values, (seq, seq), device)?.to_dtype(dtype)
+    let table = Arc::new(rope_tables(capacity, head_dim, theta, device, dtype)?);
+    *slot = Some((capacity, theta, Arc::clone(&table)));
+    Ok(table)
 }
 
 /// RoPE tables for `seq` positions: `(cos, sin)` of shape `(seq, head_dim / 2)`.
@@ -461,14 +466,34 @@ mod tests {
     }
 
     #[test]
-    fn band_mask_allows_radius_and_rejects_beyond() {
+    fn resolve_rope_slot_reuses_same_arc_for_shorter_seq() {
         let device = Device::Cpu;
-        let mask = band_mask(5, 1, &device, DType::F32).unwrap();
-        let values = mask.to_vec2::<f32>().unwrap();
-        assert_eq!(values[0][0], 0.0);
-        assert_eq!(values[0][1], 0.0);
-        assert!(values[0][2].is_infinite() && values[0][2] < 0.0);
-        assert_eq!(values[4][3], 0.0);
-        assert!(values[4][2].is_infinite());
+        let mut slot: RopeCache = None;
+        let first = resolve_rope_slot(&mut slot, 64, 8, 10_000.0, &device, DType::F32).unwrap();
+        let second = resolve_rope_slot(&mut slot, 32, 8, 10_000.0, &device, DType::F32).unwrap();
+        assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn layer_one_missing_attn_norm_returns_err() {
+        let device = Device::Cpu;
+        let vb = VarBuilder::from_tensors(std::collections::HashMap::new(), DType::F32, &device);
+        let cfg = EncoderConfig {
+            vocab_size: 4,
+            hidden_size: 4,
+            num_hidden_layers: 2,
+            num_attention_heads: 1,
+            intermediate_size: 8,
+            global_attn_every_n_layers: 2,
+            local_attention: 4,
+            layer_norm_eps: 1e-5,
+            global_rope_theta: None,
+            local_rope_theta: None,
+            rope_parameters: None,
+            cls_token_id: None,
+            sep_token_id: None,
+            layer_types: vec![],
+        };
+        assert!(EncoderLayer::load(&vb, &cfg, "", 1).is_err());
     }
 }

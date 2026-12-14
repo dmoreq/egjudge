@@ -9,7 +9,8 @@
 
 use std::path::PathBuf;
 
-use serde_json::{json, Value};
+use serde::Serialize;
+use serde_json::json;
 
 use crate::batch::{self, validate_pair, validate_text, PairPayload};
 use crate::bi_encoder::BiEncoder;
@@ -19,17 +20,37 @@ use crate::error::{Error, Result};
 use crate::languages::{Language, Registry};
 use crate::recipe::Recipe;
 
+pub const DEFAULT_THRESHOLD: f32 = 0.5;
+
+pub fn resolve_threshold(override_t: Option<f32>, lang: Option<f32>, recipe: Option<f32>) -> f32 {
+    override_t.or(lang).or(recipe).unwrap_or(DEFAULT_THRESHOLD)
+}
+
+pub fn resolve_max_len(cli: Option<usize>, lang: Option<usize>) -> usize {
+    cli.or(lang)
+        .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN)
+}
+
+#[derive(Serialize)]
+struct TaggedVerdict<'a, T> {
+    language: &'a str,
+    #[serde(flatten)]
+    body: &'a T,
+}
+
 struct LoadConfig {
     language: Language,
     preference: DevicePreference,
     dtype: candle_core::DType,
     threshold: Option<f32>,
+    recipe_threshold: Option<f32>,
     max_len: usize,
 }
 
 impl LoadConfig {
     fn load_encoder(&self, override_threshold: Option<f32>) -> Result<BiEncoder> {
-        let effective = override_threshold.or(self.threshold).unwrap_or(0.5);
+        let effective =
+            resolve_threshold(override_threshold, self.threshold, self.recipe_threshold);
         BiEncoder::load(
             &self.language.dir,
             self.preference,
@@ -37,11 +58,6 @@ impl LoadConfig {
             effective,
             self.max_len,
         )
-    }
-
-    fn tag(&self, mut verdict: Value) -> Value {
-        verdict["language"] = json!(self.language.name);
-        verdict
     }
 }
 
@@ -58,11 +74,10 @@ pub fn run(cli: Cli) -> Result<()> {
     }
     let language = registry.resolve(cli.language.as_deref())?;
     let cli_max_len = command_max_len(&cli.command);
-    let max_len = cli_max_len
-        .or(language.max_len)
-        .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN);
+    let max_len = resolve_max_len(cli_max_len, language.max_len);
     let cfg = LoadConfig {
-        threshold: language.threshold.or(recipe.threshold),
+        threshold: language.threshold,
+        recipe_threshold: recipe.threshold,
         language,
         preference: cli.device,
         dtype: cli.dtype.to_candle(),
@@ -97,7 +112,7 @@ fn dispatch(
                 language: cli.language.clone(),
                 preference: cfg.preference,
                 dtype: cfg.dtype,
-                recipe_threshold: cfg.threshold,
+                recipe_threshold: cfg.recipe_threshold,
                 max_len: cli_max_len,
             },
         ),
@@ -174,8 +189,11 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
 }
 
 fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<()> {
-    let value = cfg.tag(serde_json::to_value(verdict)?);
-    println!("{}", serde_json::to_string(&value)?);
+    let tagged = TaggedVerdict {
+        language: &cfg.language.name,
+        body: verdict,
+    };
+    println!("{}", serde_json::to_string(&tagged)?);
     Ok(())
 }
 
@@ -254,8 +272,7 @@ fn read_one(inline: &Option<String>, file: &Option<PathBuf>, label: &str) -> Res
         return Ok(text.clone());
     }
     if let Some(path) = file {
-        return std::fs::read_to_string(path)
-            .map_err(|e| Error::Input(format!("{}: {e}", path.display())));
+        return crate::batch::read_regular_capped(path, 1024 * 1024);
     }
 
     Err(Error::Input(format!(
