@@ -35,9 +35,24 @@ impl TokEmbeddings {
         let weight_pp = vb.pp(&name).pp("weight");
         if weight_pp.contains_tensor("q8") && weight_pp.contains_tensor("scale") {
             let q8 = weight_pp.get_unchecked_dtype("q8", DType::U8)?;
-            let scale = weight_pp
-                .get_unchecked_dtype("scale", dtype)?
-                .reshape((cfg.vocab_size, 1))?;
+            let scale_raw = weight_pp.get_unchecked_dtype("scale", dtype)?;
+            // A truncated or transposed export would otherwise load and then either panic in
+            // `index_select` or silently read a wrong row, so fail at the asset boundary.
+            let dims = q8.dims2()?;
+            if dims != (cfg.vocab_size, cfg.hidden_size) {
+                return Err(candle_core::Error::Msg(format!(
+                    "{name}.weight.q8: expected shape ({}, {}), got ({}, {})",
+                    cfg.vocab_size, cfg.hidden_size, dims.0, dims.1
+                )));
+            }
+            let scales = scale_raw.elem_count();
+            if scales != cfg.vocab_size {
+                return Err(candle_core::Error::Msg(format!(
+                    "{name}.weight.scale: expected {} elements, got {scales}",
+                    cfg.vocab_size
+                )));
+            }
+            let scale = scale_raw.reshape((cfg.vocab_size, 1))?;
             return Ok(Self::Int8 { q8, scale });
         }
         let emb = candle_nn::embedding(cfg.vocab_size, cfg.hidden_size, vb.pp(&name))?;
@@ -349,5 +364,74 @@ mod tests {
             narrowed.to_vec2::<f32>().unwrap(),
             exact.to_vec2::<f32>().unwrap()
         );
+    }
+}
+
+#[cfg(test)]
+mod int8_dim_tests {
+    use super::*;
+
+    fn cfg() -> EncoderConfig {
+        EncoderConfig {
+            vocab_size: 3,
+            hidden_size: 2,
+            num_hidden_layers: 0,
+            num_attention_heads: 1,
+            intermediate_size: 4,
+            global_attn_every_n_layers: 1,
+            local_attention: 128,
+            layer_norm_eps: 1e-5,
+            global_rope_theta: None,
+            local_rope_theta: None,
+            rope_parameters: None,
+            cls_token_id: None,
+            sep_token_id: None,
+            layer_types: vec![],
+        }
+    }
+
+    fn builder(q8_shape: (usize, usize), scales: usize) -> VarBuilder<'static> {
+        let device = Device::Cpu;
+        let mut raw = HashMap::new();
+        raw.insert(
+            "embeddings.tok_embeddings.weight.q8".to_string(),
+            Tensor::zeros(q8_shape, DType::U8, &device).unwrap(),
+        );
+        raw.insert(
+            "embeddings.tok_embeddings.weight.scale".to_string(),
+            Tensor::ones(scales, DType::F32, &device).unwrap(),
+        );
+        VarBuilder::from_tensors(raw, DType::F32, &device)
+    }
+
+    #[test]
+    fn int8_embedding_rejects_wrong_row_width() {
+        let vb = builder((3, 4), 3);
+        let err = TokEmbeddings::load(&vb, &cfg(), "", DType::F32)
+            .err()
+            .expect("wrong row width must fail");
+        assert!(
+            err.to_string()
+                .contains("expected shape (3, 2), got (3, 4)"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn int8_embedding_rejects_wrong_scale_count() {
+        let vb = builder((3, 2), 2);
+        let err = TokEmbeddings::load(&vb, &cfg(), "", DType::F32)
+            .err()
+            .expect("wrong row width must fail");
+        assert!(
+            err.to_string().contains("expected 3 elements, got 2"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn int8_embedding_accepts_exact_dimensions() {
+        let vb = builder((3, 2), 3);
+        assert!(TokEmbeddings::load(&vb, &cfg(), "", DType::F32).is_ok());
     }
 }
