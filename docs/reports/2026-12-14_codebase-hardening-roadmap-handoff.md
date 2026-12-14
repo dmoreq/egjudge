@@ -344,3 +344,22 @@ Observed exit codes on the release binary: `0` (ok), `1` (malformed input and `s
 4. `src/model/mod.rs` `unpack_int8` does not validate `scale.elem_count()` against the row count, unlike the new embedding guard.
 5. `tests/e2e_synthetic.rs` sits at 488/500 LOC; split the fixture into a shared module before adding another case.
 6. `--max-loaded 0` exits `1` as specified, though a flag-value error would normally be exit `2`.
+
+### 9.5 `v1.1.6` hardening pass (`a24f4d0`..`HEAD`)
+
+Four boundary defects from the `v1.1.5` review, each with a test that fails on the parent commit. §9.4 items 2-4 are fixed here.
+
+| Commit | Fix | Failure on the parent |
+| :--- | :--- | :--- |
+| `a24f4d0` | Corrupt `index.json` (broken symlink, directory, oversized) fails with exit `1` instead of serving the registry root as a bare `python` checkpoint | `tests/cli.rs::registry_index_must_be_a_regular_file` exits `0` on a broken symlink |
+| `84bf8c1` | `tokenizer.json` goes through the symlink-safe 8 MiB-capped regular-file reader before parsing | `tests/tokenizer.rs::load_rejects_a_directory_or_symlinked_tokenizer_json` fails on the message |
+| `b3871a1` | `unpack_int8` requires exactly one scale per quantised row and names both sides | `model::tests::q8_with_the_wrong_scale_count_names_both_sides` fails |
+| `57f4e2f` | A closed stdout is `Error::Io` (exit `6`) instead of a `println!` panic (exit `101`) | pipeline `similarity --stdin \| head -1` on 250 pairs: producer exit `101`, now `6` |
+
+**Latency (Metal, `rust-6l`, 252 pairs, `--max-len 2048`, three alternating runs):** similarity values `max |delta| = 0.0`, zero decision changes, one threshold value (`0.53`); p50 old/new `86.70/86.65`, `86.45/86.45`, `86.65/86.65` ms; p95 `112.00/112.40`, `111.80/111.40`, `111.70/112.10` ms.
+
+**Cold start (30 alternating runs, model load plus one pair):** p50 `84.2 -> 84.4` ms (`+0.2 ms`, `0.2%`), p90 `88.0 -> 86.3` ms.
+
+**Investigated and rejected:** rounding `similarity.threshold` to 4 decimals. `serde_json` already emits the `f32` shortest round-trip, so both `1.1.5` and `1.1.6` print `0.53`; the change would have been churn with a wire-type risk.
+
+Gate suite on `1.1.6`: fmt, clippy, `51` lib + `19` cli + `5` e2e + `4` serve + `6` tokenizer = `85` tests, allowlist, write-path, hygiene — all PASS.
