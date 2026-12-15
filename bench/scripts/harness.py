@@ -25,6 +25,8 @@ RUSTC = shutil.which("rustc") or "rustc"
 def _value_pool(annotation: object, name: str) -> list[object]:
     text = str(annotation).replace("typing.", "").replace("builtins.", "")
     lowered = name.lower()
+    if any(k in lowered for k in ("path", "file", "dir")):
+        return STR_POOL
     if annotation is inspect.Parameter.empty:
         if any(k in lowered for k in ("n", "count", "len", "size", "idx", "num", "width")):
             return [0, 1, 2, 7, -3]
@@ -80,6 +82,8 @@ GENERIC_POOL: list[object] = [
 def _pool(annotation: object, name: str) -> list[object]:
     text = str(annotation).replace("typing.", "").replace("builtins.", "")
     lowered = name.lower()
+    if any(k in lowered for k in ("path", "file", "dir")):
+        return STR_POOL
     pools: list[list[object]] = []
     if annotation is inspect.Parameter.empty:
         if any(k in lowered for k in ("n", "count", "len", "size", "idx", "num", "width")):
@@ -125,6 +129,10 @@ def find_cases(func: object, want: int = 20, attempts: int = 1200, seed: int = 7
     params = list(sig.parameters.values())
     if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in params):
         return None
+    if getattr(func, "__name__", "") in ("main", "cli") or any(
+        tok in p.name.lower() for p in params for tok in ("fd", "fileno", "stream", "socket", "lock", "argv")
+    ):
+        return None
     pools = [_pool(p.annotation, p.name) for p in params]
     if not pools:
         return [()] * want
@@ -149,7 +157,13 @@ ADDRESS_RE = re.compile(r"0x[0-9a-fA-F]+")
 
 def _outcome(func: object, args: tuple[object, ...]) -> tuple[str, object]:
     import copy
+    import signal
 
+    def _timeout_handler(_signum: int, _frame: object) -> None:
+        raise TimeoutError("execution timed out")
+
+    old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
+    signal.alarm(2)
     try:
         value = func(*copy.deepcopy(args))
     except SystemExit as exc:
@@ -159,6 +173,9 @@ def _outcome(func: object, args: tuple[object, ...]) -> tuple[str, object]:
     except Exception as exc:  # noqa: BLE001 - differential outcome capture
         message = ADDRESS_RE.sub("0xADDR", str(exc))
         return ("exc", f"{type(exc).__name__}:{message}")
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, old_handler)
     if callable(value) or type(value).__module__ in ("builtins",) and isinstance(value, type):
         # A returned closure or class exposes its identity through repr, which is
         # not a behaviour signal; such a source cannot be diff-tested.
@@ -186,7 +203,7 @@ def import_corpus_module(path: Path) -> object | None:
     module = None
     try:
         module = importlib.import_module(".".join(parts))
-    except Exception:  # noqa: BLE001 - an unimportable module is a rejection
+    except (Exception, SystemExit):  # noqa: BLE001 - an unimportable module is a rejection
         module = None
     finally:
         if added and root in sys.path:
@@ -222,7 +239,7 @@ def _exec_candidate(module: object, source: str, func_name: str) -> object | Non
     globals_copy = dict(module.__dict__)  # type: ignore[attr-defined]
     try:
         exec(compile(source, "<candidate>", "exec"), globals_copy, namespace)  # noqa: S102
-    except Exception:  # noqa: BLE001 - a syntactically bad rewrite is a rejection
+    except (Exception, SystemExit):  # noqa: BLE001 - a syntactically bad rewrite is a rejection
         return None
     candidate = namespace.get(func_name)
     return candidate if callable(candidate) else None

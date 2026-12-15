@@ -1,369 +1,939 @@
 {
-  "generated_at": "2026-12-14T10:32:22.704259+00:00",
+  "generated_at": "2026-12-15T08:39:17.520110+00:00",
   "corpora": {
-    "_comment": "Dev-Calibration corpora. Disjoint at repository level from the frozen bench corpora (cattrs, requests, clap, ripgrep) so a threshold fitted here cannot leak a bench pair. Licences: BSD-3-Clause or MIT/Apache-2.0 only.",
+    "_comment": "Python TRAIN corpora for python-6l v2. Disjoint from the frozen bench repos (cattrs, requests) and from the dev-calibration repos (click, attrs, itsdangerous). Licences: MIT, Apache-2.0 or BSD only.",
     "python": [
       {
-        "repo": "pallets/click",
-        "url": "https://github.com/pallets/click.git",
-        "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+        "repo": "pallets/flask",
+        "url": "https://github.com/pallets/flask.git",
+        "commit": "49943b5a94413a530761350f04e896f76e8d620e",
         "license": "BSD-3-Clause",
-        "dir": "click",
+        "dir": "flask",
         "roots": [
-          "src/click"
+          "src/flask"
         ]
       },
       {
-        "repo": "python-attrs/attrs",
-        "url": "https://github.com/python-attrs/attrs.git",
-        "commit": "d58e3a2c63cb392ffae9503ba49f547a3033a403",
+        "repo": "pallets/werkzeug",
+        "url": "https://github.com/pallets/werkzeug.git",
+        "commit": "0f43c6ebd426039e4b99ec22535c2c8a2ec2f69f",
+        "license": "BSD-3-Clause",
+        "dir": "werkzeug",
+        "roots": [
+          "src/werkzeug"
+        ]
+      },
+      {
+        "repo": "pallets/jinja",
+        "url": "https://github.com/pallets/jinja.git",
+        "commit": "5ef70112a1ff19c05324ff889dd30405b1002044",
+        "license": "BSD-3-Clause",
+        "dir": "jinja",
+        "roots": [
+          "src/jinja2"
+        ]
+      },
+      {
+        "repo": "encode/httpx",
+        "url": "https://github.com/encode/httpx.git",
+        "commit": "e347fb5e93b91f7cf63a575f595f33db8d90fe20",
+        "license": "BSD-3-Clause",
+        "dir": "httpx",
+        "roots": [
+          "httpx"
+        ]
+      },
+      {
+        "repo": "encode/httpcore",
+        "url": "https://github.com/encode/httpcore.git",
+        "commit": "10a658221deb38a4c5b16db55ab554b0bf731707",
+        "license": "BSD-3-Clause",
+        "dir": "httpcore",
+        "roots": [
+          "httpcore"
+        ]
+      },
+      {
+        "repo": "psf/black",
+        "url": "https://github.com/psf/black.git",
+        "commit": "6afc958c2591bde57e9ff1c10896e8e2ff5b0dd1",
         "license": "MIT",
-        "dir": "attrs",
+        "dir": "black",
         "roots": [
-          "src/attr",
-          "src/attrs"
+          "src/black"
         ]
       },
       {
-        "repo": "pallets/itsdangerous",
-        "url": "https://github.com/pallets/itsdangerous.git",
-        "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
-        "license": "BSD-3-Clause",
-        "dir": "itsdangerous",
+        "repo": "python-jsonschema/jsonschema",
+        "url": "https://github.com/python-jsonschema/jsonschema.git",
+        "commit": "d193205d6f28d99c0a2ed7a348466224b46877b6",
+        "license": "MIT",
+        "dir": "jsonschema",
         "roots": [
-          "src/itsdangerous"
+          "jsonschema"
+        ]
+      },
+      {
+        "repo": "aio-libs/multidict",
+        "url": "https://github.com/aio-libs/multidict.git",
+        "commit": "0d38bc0c10780b6dded9d2132e1da63a47a6de83",
+        "license": "Apache-2.0",
+        "dir": "multidict",
+        "roots": [
+          "multidict"
+        ]
+      },
+      {
+        "repo": "aio-libs/yarl",
+        "url": "https://github.com/aio-libs/yarl.git",
+        "commit": "ec7381c675425f2ecb00757bf3731f4e1639b5ac",
+        "license": "Apache-2.0",
+        "dir": "yarl",
+        "roots": [
+          "yarl"
+        ]
+      },
+      {
+        "repo": "pallets/markupsafe",
+        "url": "https://github.com/pallets/markupsafe.git",
+        "commit": "4e111271b1494995708a9e878a10829b5e10c7ba",
+        "license": "BSD-3-Clause",
+        "dir": "markupsafe",
+        "roots": [
+          "src/markupsafe"
+        ]
+      },
+      {
+        "repo": "textualize/rich",
+        "url": "https://github.com/textualize/rich.git",
+        "commit": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b",
+        "license": "MIT",
+        "dir": "rich",
+        "roots": [
+          "rich"
+        ]
+      },
+      {
+        "repo": "tqdm/tqdm",
+        "url": "https://github.com/tqdm/tqdm.git",
+        "commit": "8005d67b25a25056464e7586b36955b6d9aca818",
+        "license": "MIT",
+        "dir": "tqdm",
+        "roots": [
+          "tqdm"
+        ]
+      },
+      {
+        "repo": "pytest-dev/pluggy",
+        "url": "https://github.com/pytest-dev/pluggy.git",
+        "commit": "7e2c0657f372c4e721e92fdeeb7a70be97fe5dd9",
+        "license": "MIT",
+        "dir": "pluggy",
+        "roots": [
+          "src/pluggy"
+        ]
+      },
+      {
+        "repo": "urllib3/urllib3",
+        "url": "https://github.com/urllib3/urllib3.git",
+        "commit": "90afd7d87cb348c16094cc24493971324be928a0",
+        "license": "MIT",
+        "dir": "urllib3",
+        "roots": [
+          "src/urllib3"
+        ]
+      },
+      {
+        "repo": "psf/cachecontrol",
+        "url": "https://github.com/psf/cachecontrol.git",
+        "commit": "f713a579a4ea60f3acdc9efaf4f0940a8ec53ca7",
+        "license": "Apache-2.0",
+        "dir": "cachecontrol",
+        "roots": [
+          "cachecontrol"
+        ]
+      },
+      {
+        "repo": "encode/starlette",
+        "url": "https://github.com/encode/starlette.git",
+        "commit": "3b1f01ec1e1900837158b08651377a41d25e9817",
+        "license": "BSD-3-Clause",
+        "dir": "starlette",
+        "roots": [
+          "starlette"
+        ]
+      },
+      {
+        "repo": "aio-libs/aiohttp",
+        "url": "https://github.com/aio-libs/aiohttp.git",
+        "commit": "81581145130127e95812271d75966ac4d9a804b1",
+        "license": "Apache-2.0",
+        "dir": "aiohttp",
+        "roots": [
+          "aiohttp"
+        ]
+      },
+      {
+        "repo": "aio-libs/frozenlist",
+        "url": "https://github.com/aio-libs/frozenlist.git",
+        "commit": "f08f33b8789432ca231612c06a900e44a92f8dde",
+        "license": "Apache-2.0",
+        "dir": "frozenlist",
+        "roots": [
+          "frozenlist"
+        ]
+      },
+      {
+        "repo": "aio-libs/propcache",
+        "url": "https://github.com/aio-libs/propcache.git",
+        "commit": "d74e9a409e07f2e7a5bfa950891a3e4259243617",
+        "license": "Apache-2.0",
+        "dir": "propcache",
+        "roots": [
+          "propcache"
+        ]
+      },
+      {
+        "repo": "pydantic/pydantic",
+        "url": "https://github.com/pydantic/pydantic.git",
+        "commit": "2047a53f85db5cbbec846dbfa45e66b675a512e3",
+        "license": "MIT",
+        "dir": "pydantic",
+        "roots": [
+          "pydantic"
+        ]
+      },
+      {
+        "repo": "marshmallow-code/marshmallow",
+        "url": "https://github.com/marshmallow-code/marshmallow.git",
+        "commit": "6467453a50008eb489713c61875ba6645646b305",
+        "license": "MIT",
+        "dir": "marshmallow",
+        "roots": [
+          "src/marshmallow"
+        ]
+      },
+      {
+        "repo": "theskumar/python-dotenv",
+        "url": "https://github.com/theskumar/python-dotenv.git",
+        "commit": "4fbc6ff07215367ece731006855e732d1405992c",
+        "license": "BSD-3-Clause",
+        "dir": "dotenv",
+        "roots": [
+          "src/dotenv"
+        ]
+      },
+      {
+        "repo": "jmespath/jmespath.py",
+        "url": "https://github.com/jmespath/jmespath.py.git",
+        "commit": "2812594e69d43098ef60f81f4efc404c071b0418",
+        "license": "MIT",
+        "dir": "jmespath",
+        "roots": [
+          "jmespath"
+        ]
+      },
+      {
+        "repo": "tox-dev/filelock",
+        "url": "https://github.com/tox-dev/filelock.git",
+        "commit": "e0146e84f56c0002a273f22d4b7224da89e065ef",
+        "license": "MIT",
+        "dir": "filelock",
+        "roots": [
+          "src/filelock"
+        ]
+      },
+      {
+        "repo": "tox-dev/platformdirs",
+        "url": "https://github.com/tox-dev/platformdirs.git",
+        "commit": "811d5f5f3e0c8c9e546d03ad7dbde568612f1dd2",
+        "license": "MIT",
+        "dir": "platformdirs",
+        "roots": [
+          "src/platformdirs"
+        ]
+      },
+      {
+        "repo": "pypa/packaging",
+        "url": "https://github.com/pypa/packaging.git",
+        "commit": "a1527f8bed98d3faa41a83048564d02e56d20a76",
+        "license": "Apache-2.0 OR BSD-2-Clause",
+        "dir": "packaging",
+        "roots": [
+          "src/packaging"
+        ]
+      },
+      {
+        "repo": "pypa/pyproject-hooks",
+        "url": "https://github.com/pypa/pyproject-hooks.git",
+        "commit": "184c9f56a87ede1276a5b33f5024204adb792cd2",
+        "license": "MIT",
+        "dir": "pyproject_hooks",
+        "roots": [
+          "src/pyproject_hooks"
+        ]
+      },
+      {
+        "repo": "pallets/quart",
+        "url": "https://github.com/pallets/quart.git",
+        "commit": "29d339c87f9efd1ba5268666e2404530fe078911",
+        "license": "MIT",
+        "dir": "quart",
+        "roots": [
+          "src/quart"
+        ]
+      },
+      {
+        "repo": "python-humanize/humanize",
+        "url": "https://github.com/python-humanize/humanize.git",
+        "commit": "14c36545fde4ae3798ea1a54010d14672e149f4c",
+        "license": "MIT",
+        "dir": "humanize",
+        "roots": [
+          "src/humanize"
         ]
       }
     ],
     "rust": [
       {
-        "repo": "rust-lang/regex",
-        "url": "https://github.com/rust-lang/regex.git",
-        "commit": "fde4946d4a3cb367338a21493ec91ec7106a12b4",
-        "license": "MIT OR Apache-2.0",
-        "dir": "regex",
-        "roots": [
-          "regex-automata/src",
-          "regex-syntax/src"
-        ]
-      },
-      {
-        "repo": "tokio-rs/bytes",
-        "url": "https://github.com/tokio-rs/bytes.git",
-        "commit": "67edc2b999d669eb4f471aff576e213dbcb58871",
+        "repo": "tokio-rs/tokio",
+        "url": "https://github.com/tokio-rs/tokio.git",
+        "commit": "c0187b1b035d88c25f42d1fc3e60011791ad8196",
         "license": "MIT",
-        "dir": "bytes",
+        "dir": "tokio",
         "roots": [
-          "src"
+          "tokio/src"
         ]
       },
       {
-        "repo": "seanmonstar/httparse",
-        "url": "https://github.com/seanmonstar/httparse.git",
-        "commit": "226f30c2f26b63a294a969298f1b6de7fef80411",
+        "repo": "serde-rs/json",
+        "url": "https://github.com/serde-rs/json.git",
+        "commit": "fb0e0849a5f39efdf2847519d762fd130ec9f290",
         "license": "MIT OR Apache-2.0",
-        "dir": "httparse",
+        "dir": "serde_json",
         "roots": [
           "src"
         ]
       },
       {
-        "repo": "serde-rs/serde",
-        "url": "https://github.com/serde-rs/serde.git",
-        "commit": "0233d417233589e5429d6235cacdb93d738d543a",
-        "license": "MIT OR Apache-2.0",
-        "dir": "serde",
-        "roots": [
-          "serde/src"
-        ]
-      },
-      {
-        "repo": "hyperium/http",
-        "url": "https://github.com/hyperium/http.git",
-        "commit": "e8e7ef18e368a8a3a1f89a29a43aa0a3f181845d",
-        "license": "MIT OR Apache-2.0",
-        "dir": "http",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "rust-lang/log",
-        "url": "https://github.com/rust-lang/log.git",
-        "commit": "38d4dd42bac93ebca745e1d5e935205275ae8861",
-        "license": "MIT OR Apache-2.0",
-        "dir": "log",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "dtolnay/anyhow",
-        "url": "https://github.com/dtolnay/anyhow.git",
-        "commit": "d31ea48146d747359f550c4df79914b9c75aeefe",
-        "license": "MIT OR Apache-2.0",
-        "dir": "anyhow",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "dtolnay/thiserror",
-        "url": "https://github.com/dtolnay/thiserror.git",
-        "commit": "aa7e8161d55acd7792f4e3d1d9b1b3052134dfaf",
-        "license": "MIT OR Apache-2.0",
-        "dir": "thiserror",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "BurntSushi/memchr",
-        "url": "https://github.com/BurntSushi/memchr.git",
-        "commit": "9a179612d1a534ccd33546b9b21b44cc4ab3dfa6",
-        "license": "MIT OR Unlicense",
-        "dir": "memchr",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "rust-lang/hashbrown",
-        "url": "https://github.com/rust-lang/hashbrown.git",
-        "commit": "b904f429334da7da91aa10e3cabf43889e3cfc11",
-        "license": "MIT OR Apache-2.0",
-        "dir": "hashbrown",
-        "roots": [
-          "src"
-        ]
-      },
-      {
-        "repo": "tokio-rs/tracing",
-        "url": "https://github.com/tokio-rs/tracing.git",
-        "commit": "501518429e224776e5b1d93f00f857d2ffd581a4",
+        "repo": "hyperium/hyper",
+        "url": "https://github.com/hyperium/hyper.git",
+        "commit": "0b906b2732d44c33dec9974aaef2d3e3d268a0c1",
         "license": "MIT",
-        "dir": "tracing",
+        "dir": "hyper",
         "roots": [
-          "tracing-core/src",
-          "tracing/src"
+          "src"
+        ]
+      },
+      {
+        "repo": "rayon-rs/rayon",
+        "url": "https://github.com/rayon-rs/rayon.git",
+        "commit": "599425d4a4c64714632817f48496dbc53f656a90",
+        "license": "MIT OR Apache-2.0",
+        "dir": "rayon",
+        "roots": [
+          "rayon-core/src",
+          "src"
+        ]
+      },
+      {
+        "repo": "crossbeam-rs/crossbeam",
+        "url": "https://github.com/crossbeam-rs/crossbeam.git",
+        "commit": "58a39b3e30e02871ac32a0f66969a9af8b2cf8d4",
+        "license": "MIT OR Apache-2.0",
+        "dir": "crossbeam",
+        "roots": [
+          "crossbeam-channel/src",
+          "crossbeam-utils/src"
+        ]
+      },
+      {
+        "repo": "rust-itertools/itertools",
+        "url": "https://github.com/rust-itertools/itertools.git",
+        "commit": "ec8cc6696eaf22977547f38942f46098715de6ff",
+        "license": "MIT OR Apache-2.0",
+        "dir": "itertools",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "petgraph/petgraph",
+        "url": "https://github.com/petgraph/petgraph.git",
+        "commit": "926546ca7a02c4c9d4cc8608ca9fa708816f5db7",
+        "license": "MIT OR Apache-2.0",
+        "dir": "petgraph",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "uuid-rs/uuid",
+        "url": "https://github.com/uuid-rs/uuid.git",
+        "commit": "a6f3723917bc8b40fb740b5a6177514682e24b80",
+        "license": "MIT OR Apache-2.0",
+        "dir": "uuid",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "rapidfuzz/strsim-rs",
+        "url": "https://github.com/rapidfuzz/strsim-rs.git",
+        "commit": "186d59bb71c7797915f9113f86489c9a4bf4268a",
+        "license": "MIT",
+        "dir": "strsim-rs",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "rust-num/num-integer",
+        "url": "https://github.com/rust-num/num-integer.git",
+        "commit": "765fd9b3eb9397471d41b9f613e530f6d9d6383f",
+        "license": "MIT OR Apache-2.0",
+        "dir": "num-integer",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "dtolnay/itoa",
+        "url": "https://github.com/dtolnay/itoa.git",
+        "commit": "9339ca99a43c550b5ee36e2afe524d1c90413461",
+        "license": "MIT OR Apache-2.0",
+        "dir": "itoa",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "marshallpierce/rust-base64",
+        "url": "https://github.com/marshallpierce/rust-base64.git",
+        "commit": "0695a61d83f568f4892ac3036001925a9b5c375b",
+        "license": "MIT OR Apache-2.0",
+        "dir": "rust-base64",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "KokaKiwi/rust-hex",
+        "url": "https://github.com/KokaKiwi/rust-hex.git",
+        "commit": "e25a8701f7f6b5ec4acedffcb4a45cfb69cc34eb",
+        "license": "MIT OR Apache-2.0",
+        "dir": "rust-hex",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "unicode-rs/unicode-width",
+        "url": "https://github.com/unicode-rs/unicode-width.git",
+        "commit": "f8c8b20d0ef0102dc4c136bcd5a1b39d2aef8a69",
+        "license": "MIT OR Apache-2.0",
+        "dir": "unicode-width",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "dtolnay/semver",
+        "url": "https://github.com/dtolnay/semver.git",
+        "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
+        "license": "MIT OR Apache-2.0",
+        "dir": "semver",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "servo/rust-url",
+        "url": "https://github.com/servo/rust-url.git",
+        "commit": "270d956f6669fcecc47dba458af17e94881ec20e",
+        "license": "MIT OR Apache-2.0",
+        "dir": "rust-url",
+        "roots": [
+          "percent_encoding/src",
+          "url/src"
+        ]
+      },
+      {
+        "repo": "srijs/rust-crc32fast",
+        "url": "https://github.com/srijs/rust-crc32fast.git",
+        "commit": "cde6bff6692e2e3fbfb97cb62201b46a05a34bc5",
+        "license": "MIT OR Apache-2.0",
+        "dir": "rust-crc32fast",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "chronotope/chrono",
+        "url": "https://github.com/chronotope/chrono.git",
+        "commit": "e7742ad343abc486d11655b2b8e1a6520e6e82ec",
+        "license": "MIT OR Apache-2.0",
+        "dir": "chrono",
+        "roots": [
+          "src"
         ]
       }
     ]
   },
   "sources": {
     "python": {
-      "candidates": 174,
-      "verified": 84
+      "candidates": 1833,
+      "verified": 432
     },
     "rust": {
-      "candidates": 333,
-      "verified": 203
+      "candidates": 340,
+      "verified": 40
     }
   },
   "selected": {
     "python": [
-      "py:click:src/click/_base_utils.py:7",
-      "py:itsdangerous:src/itsdangerous/encoding.py:11",
-      "py:attrs:src/attr/_compat.py:98",
-      "py:click:src/click/_compat.py:154",
-      "py:itsdangerous:src/itsdangerous/encoding.py:20",
-      "py:attrs:src/attr/_config.py:23",
-      "py:click:src/click/_compat.py:163",
-      "py:itsdangerous:src/itsdangerous/encoding.py:53",
-      "py:attrs:src/attr/_funcs.py:152",
-      "py:click:src/click/_compat.py:176",
-      "py:itsdangerous:src/itsdangerous/signer.py:40",
-      "py:attrs:src/attr/_funcs.py:354",
-      "py:click:src/click/_compat.py:194",
-      "py:itsdangerous:src/itsdangerous/signer.py:67",
-      "py:attrs:src/attr/_make.py:1256",
-      "py:click:src/click/_compat.py:212",
-      "py:attrs:src/attr/_make.py:1284",
-      "py:click:src/click/_compat.py:22",
-      "py:attrs:src/attr/_make.py:1327",
-      "py:click:src/click/_compat.py:221",
-      "py:attrs:src/attr/_make.py:1626",
-      "py:click:src/click/_compat.py:230",
-      "py:attrs:src/attr/_make.py:1634",
-      "py:click:src/click/_compat.py:287",
-      "py:attrs:src/attr/_make.py:1644",
-      "py:click:src/click/_compat.py:303",
-      "py:attrs:src/attr/_make.py:1730",
-      "py:click:src/click/_compat.py:319",
-      "py:attrs:src/attr/_make.py:1779",
-      "py:click:src/click/_compat.py:326",
-      "py:attrs:src/attr/_make.py:1852",
-      "py:click:src/click/_compat.py:333",
-      "py:attrs:src/attr/_make.py:2022",
-      "py:click:src/click/_compat.py:361",
-      "py:attrs:src/attr/_make.py:2030",
-      "py:click:src/click/_compat.py:43",
-      "py:attrs:src/attr/_make.py:2099",
-      "py:click:src/click/_compat.py:495",
-      "py:attrs:src/attr/_make.py:2116",
-      "py:click:src/click/_compat.py:502",
-      "py:attrs:src/attr/_make.py:2140",
-      "py:click:src/click/_compat.py:51",
-      "py:attrs:src/attr/_make.py:217",
-      "py:click:src/click/_compat.py:540",
-      "py:attrs:src/attr/_make.py:231",
-      "py:click:src/click/_termui_impl.py:518",
-      "py:attrs:src/attr/_make.py:2451",
-      "py:click:src/click/_termui_impl.py:867",
-      "py:attrs:src/attr/_make.py:295",
-      "py:click:src/click/core.py:104",
-      "py:attrs:src/attr/_make.py:313",
-      "py:click:src/click/core.py:109",
-      "py:attrs:src/attr/_make.py:320",
-      "py:click:src/click/core.py:150",
-      "py:attrs:src/attr/_make.py:353",
-      "py:click:src/click/core.py:173",
-      "py:attrs:src/attr/converters.py:123",
-      "py:click:src/click/core.py:2602",
-      "py:attrs:src/attr/filters.py:10",
-      "py:click:src/click/core.py:65"
+      "py:multidict:multidict/__init__.py:81",
+      "py:propcache:packaging/pep517_backend/_cython_configuration.py:82",
+      "py:yarl:yarl/_query.py:22",
+      "py:httpcore:httpcore/_async/connection.py:25",
+      "py:httpx:httpx/_content.py:107",
+      "py:jmespath:jmespath/ast.py:25",
+      "py:marshmallow:src/marshmallow/class_registry.py:30",
+      "py:jinja:src/jinja2/async_utils.py:87",
+      "py:markupsafe:src/markupsafe/__init__.py:24",
+      "py:werkzeug:src/werkzeug/_internal.py:23",
+      "py:cachecontrol:cachecontrol/controller.py:40",
+      "py:pydantic:pydantic/version.py:25",
+      "py:packaging:src/packaging/_manylinux.py:109",
+      "py:pyproject_hooks:src/pyproject_hooks/_impl.py:118",
+      "py:pluggy:src/pluggy/_execution.py:27",
+      "py:humanize:src/humanize/lists.py:13",
+      "py:jsonschema:jsonschema/_keywords.py:130",
+      "py:rich:rich/_fileno.py:6",
+      "py:dotenv:src/dotenv/__init__.py:12",
+      "py:platformdirs:src/platformdirs/_paths.py:102",
+      "py:tqdm:tqdm/contrib/__init__.py:43",
+      "py:urllib3:src/urllib3/__init__.py:107",
+      "py:multidict:multidict/_multidict_py.py:166",
+      "py:propcache:packaging/pep517_backend/_transformers.py:19",
+      "py:yarl:yarl/_quoters.py:67",
+      "py:httpcore:httpcore/_ssl.py:6",
+      "py:httpx:httpx/_content.py:152",
+      "py:jmespath:jmespath/ast.py:5",
+      "py:marshmallow:src/marshmallow/error_store.py:29",
+      "py:jinja:src/jinja2/compiler.py:125",
+      "py:markupsafe:src/markupsafe/__init__.py:48",
+      "py:werkzeug:src/werkzeug/_reloader.py:120",
+      "py:pydantic:pydantic/version.py:77",
+      "py:packaging:src/packaging/_manylinux.py:153",
+      "py:pyproject_hooks:src/pyproject_hooks/_in_process/_in_process.py:251",
+      "py:pluggy:src/pluggy/_manager.py:115",
+      "py:humanize:src/humanize/time.py:431",
+      "py:jsonschema:jsonschema/_keywords.py:141",
+      "py:rich:rich/_inspect.py:15",
+      "py:dotenv:src/dotenv/main.py:129",
+      "py:platformdirs:src/platformdirs/api.py:813",
+      "py:tqdm:tqdm/contrib/concurrent.py:102",
+      "py:urllib3:src/urllib3/__init__.py:74",
+      "py:multidict:multidict/_multidict_py.py:175",
+      "py:propcache:packaging/pep517_backend/_transformers.py:31",
+      "py:yarl:yarl/_quoting_py.py:47",
+      "py:httpcore:httpcore/_sync/connection.py:25",
+      "py:httpx:httpx/_content.py:160",
+      "py:jmespath:jmespath/ast.py:85",
+      "py:marshmallow:src/marshmallow/error_store.py:37",
+      "py:jinja:src/jinja2/compiler.py:142",
+      "py:markupsafe:src/markupsafe/__init__.py:64",
+      "py:werkzeug:src/werkzeug/_reloader.py:141",
+      "py:packaging:src/packaging/_manylinux.py:158",
+      "py:pluggy:src/pluggy/_manager.py:42",
+      "py:humanize:src/humanize/time.py:460",
+      "py:jsonschema:jsonschema/_keywords.py:152",
+      "py:rich:rich/_inspect.py:240",
+      "py:dotenv:src/dotenv/main.py:22",
+      "py:platformdirs:src/platformdirs/api.py:823",
+      "py:tqdm:tqdm/contrib/logging.py:28",
+      "py:urllib3:src/urllib3/_collections.py:43",
+      "py:multidict:multidict/_multidict_py.py:188",
+      "py:propcache:packaging/pep517_backend/_transformers.py:8",
+      "py:httpx:httpx/_content.py:168",
+      "py:jmespath:jmespath/compat.py:10",
+      "py:marshmallow:src/marshmallow/utils.py:116",
+      "py:jinja:src/jinja2/environment.py:109",
+      "py:markupsafe:src/markupsafe/_native.py:1",
+      "py:werkzeug:src/werkzeug/_reloader.py:375",
+      "py:packaging:src/packaging/_manylinux.py:44",
+      "py:pluggy:src/pluggy/_manager.py:55",
+      "py:jsonschema:jsonschema/_keywords.py:16",
+      "py:rich:rich/_inspect.py:249",
+      "py:dotenv:src/dotenv/main.py:288",
+      "py:platformdirs:src/platformdirs/api.py:830",
+      "py:tqdm:tqdm/contrib/logging.py:33",
+      "py:urllib3:src/urllib3/connection.py:1183",
+      "py:multidict:multidict/_multidict_py.py:197",
+      "py:propcache:src/propcache/__init__.py:26",
+      "py:httpx:httpx/_content.py:176",
+      "py:jmespath:jmespath/compat.py:17",
+      "py:marshmallow:src/marshmallow/utils.py:126",
+      "py:jinja:src/jinja2/environment.py:83",
+      "py:werkzeug:src/werkzeug/_reloader.py:44",
+      "py:packaging:src/packaging/_manylinux.py:59",
+      "py:pluggy:src/pluggy/_tracing.py:19",
+      "py:jsonschema:jsonschema/_keywords.py:161",
+      "py:rich:rich/_inspect.py:262",
+      "py:dotenv:src/dotenv/main.py:32",
+      "py:tqdm:tqdm/utils.py:256",
+      "py:urllib3:src/urllib3/connection.py:85",
+      "py:multidict:multidict/_multidict_py.py:710",
+      "py:httpx:httpx/_content.py:186",
+      "py:jmespath:jmespath/visitor.py:15",
+      "py:marshmallow:src/marshmallow/utils.py:13",
+      "py:jinja:src/jinja2/filters.py:1003",
+      "py:werkzeug:src/werkzeug/_reloader.py:64",
+      "py:packaging:src/packaging/_manylinux.py:69",
+      "py:pluggy:src/pluggy/_tracing.py:28",
+      "py:jsonschema:jsonschema/_keywords.py:170",
+      "py:rich:rich/_loop.py:18",
+      "py:dotenv:src/dotenv/main.py:358",
+      "py:tqdm:tqdm/utils.py:270",
+      "py:urllib3:src/urllib3/connectionpool.py:1167",
+      "py:multidict:multidict/_multidict_py.py:73",
+      "py:httpx:httpx/_content.py:221",
+      "py:jmespath:jmespath/visitor.py:38",
+      "py:marshmallow:src/marshmallow/utils.py:18",
+      "py:jinja:src/jinja2/filters.py:1042",
+      "py:werkzeug:src/werkzeug/_reloader.py:69",
+      "py:packaging:src/packaging/_manylinux.py:90",
+      "py:pluggy:src/pluggy/_tracing.py:40",
+      "py:jsonschema:jsonschema/_keywords.py:197",
+      "py:rich:rich/_loop.py:31",
+      "py:dotenv:src/dotenv/main.py:376",
+      "py:tqdm:tqdm/utils.py:277",
+      "py:urllib3:src/urllib3/fields.py:15",
+      "py:multidict:multidict/_multidict_py.py:84",
+      "py:httpx:httpx/_models.py:130",
+      "py:jmespath:jmespath/visitor.py:46",
+      "py:marshmallow:src/marshmallow/utils.py:23",
+      "py:jinja:src/jinja2/filters.py:1047",
+      "py:werkzeug:src/werkzeug/datastructures/accept.py:244",
+      "py:packaging:src/packaging/_musllinux.py:28",
+      "py:pluggy:src/pluggy/_tracing.py:60",
+      "py:jsonschema:jsonschema/_keywords.py:203",
+      "py:rich:rich/_loop.py:6",
+      "py:dotenv:src/dotenv/main.py:520",
+      "py:tqdm:tqdm/utils.py:320",
+      "py:urllib3:src/urllib3/fields.py:79",
+      "py:multidict:multidict/_multidict_py.py:97",
+      "py:httpx:httpx/_models.py:56",
+      "py:jmespath:jmespath/visitor.py:8",
+      "py:marshmallow:src/marshmallow/utils.py:28",
+      "py:jinja:src/jinja2/filters.py:1055",
+      "py:werkzeug:src/werkzeug/datastructures/accept.py:334",
+      "py:packaging:src/packaging/_musllinux.py:61",
+      "py:pluggy:src/pluggy/_tracing.py:65",
+      "py:jsonschema:jsonschema/_keywords.py:209",
+      "py:rich:rich/_wrap.py:12",
+      "py:dotenv:src/dotenv/parser.py:14",
+      "py:tqdm:tqdm/utils.py:324",
+      "py:urllib3:src/urllib3/filepost.py:22",
+      "py:httpx:httpx/_models.py:67",
+      "py:marshmallow:src/marshmallow/utils.py:77",
+      "py:jinja:src/jinja2/filters.py:1107",
+      "py:werkzeug:src/werkzeug/datastructures/csp.py:8",
+      "py:packaging:src/packaging/_parser.py:464",
+      "py:pluggy:src/pluggy/_tracing.py:70",
+      "py:jsonschema:jsonschema/_keywords.py:214",
+      "py:rich:rich/ansi.py:28",
+      "py:dotenv:src/dotenv/variables.py:70",
+      "py:tqdm:tqdm/utils.py:328",
+      "py:urllib3:src/urllib3/filepost.py:29",
+      "py:httpx:httpx/_models.py:74",
+      "py:marshmallow:src/marshmallow/utils.py:83",
+      "py:jinja:src/jinja2/filters.py:127",
+      "py:werkzeug:src/werkzeug/datastructures/headers.py:607",
+      "py:packaging:src/packaging/_parser.py:475",
+      "py:jsonschema:jsonschema/_keywords.py:222",
+      "py:rich:rich/cells.py:113",
+      "py:tqdm:tqdm/utils.py:336",
+      "py:urllib3:src/urllib3/filepost.py:51",
+      "py:httpx:httpx/_models.py:85",
+      "py:marshmallow:src/marshmallow/utils.py:97",
+      "py:jinja:src/jinja2/filters.py:1357",
+      "py:werkzeug:src/werkzeug/datastructures/headers.py:614",
+      "py:packaging:src/packaging/_parser.py:482",
+      "py:jsonschema:jsonschema/_keywords.py:230",
+      "py:rich:rich/cells.py:235",
+      "py:tqdm:tqdm/utils.py:35",
+      "py:urllib3:src/urllib3/response.py:388",
+      "py:httpx:httpx/_models.py:93",
+      "py:jinja:src/jinja2/filters.py:1369",
+      "py:werkzeug:src/werkzeug/datastructures/structures.py:18",
+      "py:packaging:src/packaging/_ranges.py:398",
+      "py:jsonschema:jsonschema/_keywords.py:236",
+      "py:rich:rich/cells.py:279",
+      "py:tqdm:tqdm/utils.py:50",
+      "py:urllib3:src/urllib3/util/connection.py:103",
+      "py:httpx:httpx/_multipart.py:33",
+      "py:jinja:src/jinja2/filters.py:1376",
+      "py:werkzeug:src/werkzeug/debug/__init__.py:43",
+      "py:packaging:src/packaging/_ranges.py:428",
+      "py:jsonschema:jsonschema/_keywords.py:242",
+      "py:rich:rich/cells.py:299",
+      "py:urllib3:src/urllib3/util/connection.py:114",
+      "py:httpx:httpx/_multipart.py:45",
+      "py:jinja:src/jinja2/filters.py:1389",
+      "py:werkzeug:src/werkzeug/debug/repr.py:38",
+      "py:packaging:src/packaging/_ranges.py:487",
+      "py:jsonschema:jsonschema/_keywords.py:256",
+      "py:rich:rich/cells.py:326",
+      "py:urllib3:src/urllib3/util/connection.py:93",
+      "py:httpx:httpx/_multipart.py:56",
+      "py:jinja:src/jinja2/filters.py:139",
+      "py:werkzeug:src/werkzeug/debug/repr.py:84",
+      "py:packaging:src/packaging/_ranges.py:514",
+      "py:jsonschema:jsonschema/_keywords.py:270",
+      "py:rich:rich/cells.py:98",
+      "py:urllib3:src/urllib3/util/proxy.py:11",
+      "py:httpx:httpx/_transports/wsgi.py:22",
+      "py:jinja:src/jinja2/filters.py:147",
+      "py:werkzeug:src/werkzeug/debug/tbtools.py:439",
+      "py:packaging:src/packaging/direct_url.py:88",
+      "py:jsonschema:jsonschema/_keywords.py:275",
+      "py:rich:rich/console.py:499",
+      "py:urllib3:src/urllib3/util/request.py:176",
+      "py:httpx:httpx/_urlparse.py:348",
+      "py:jinja:src/jinja2/filters.py:1780",
+      "py:werkzeug:src/werkzeug/formparser.py:485",
+      "py:packaging:src/packaging/direct_url.py:99",
+      "py:jsonschema:jsonschema/_keywords.py:279",
+      "py:rich:rich/console.py:570",
+      "py:urllib3:src/urllib3/util/ssl_.py:31",
+      "py:httpx:httpx/_urlparse.py:395",
+      "py:jinja:src/jinja2/filters.py:214",
+      "py:werkzeug:src/werkzeug/http.py:1033",
+      "py:packaging:src/packaging/licenses/__init__.py:76",
+      "py:jsonschema:jsonschema/_keywords.py:283",
+      "py:rich:rich/control.py:181",
+      "py:urllib3:src/urllib3/util/ssl_.py:441",
+      "py:httpx:httpx/_urlparse.py:422",
+      "py:jinja:src/jinja2/filters.py:219",
+      "py:werkzeug:src/werkzeug/http.py:1065",
+      "py:packaging:src/packaging/markers.py:202",
+      "py:jsonschema:jsonschema/_keywords.py:291",
+      "py:rich:rich/control.py:195",
+      "py:urllib3:src/urllib3/util/ssl_.py:454",
+      "py:httpx:httpx/_urlparse.py:447",
+      "py:jinja:src/jinja2/filters.py:224",
+      "py:werkzeug:src/werkzeug/http.py:1080",
+      "py:packaging:src/packaging/markers.py:232",
+      "py:jsonschema:jsonschema/_keywords.py:305",
+      "py:rich:rich/diagnose.py:10",
+      "py:urllib3:src/urllib3/util/url.py:277",
+      "py:httpx:httpx/_urlparse.py:478",
+      "py:jinja:src/jinja2/filters.py:321",
+      "py:werkzeug:src/werkzeug/http.py:1090",
+      "py:packaging:src/packaging/markers.py:243",
+      "py:jsonschema:jsonschema/_keywords.py:31",
+      "py:rich:rich/filesize.py:43",
+      "py:urllib3:src/urllib3/util/url.py:323",
+      "py:httpx:httpx/_urlparse.py:482",
+      "py:jinja:src/jinja2/filters.py:331",
+      "py:werkzeug:src/werkzeug/http.py:1107",
+      "py:packaging:src/packaging/markers.py:264",
+      "py:jsonschema:jsonschema/_keywords.py:313",
+      "py:rich:rich/jupyter.py:84",
+      "py:urllib3:src/urllib3/util/url.py:365",
+      "py:httpx:httpx/_urlparse.py:497",
+      "py:jinja:src/jinja2/filters.py:486",
+      "py:werkzeug:src/werkzeug/http.py:1212",
+      "py:packaging:src/packaging/markers.py:272",
+      "py:jsonschema:jsonschema/_keywords.py:323",
+      "py:rich:rich/markup.py:73",
+      "py:urllib3:src/urllib3/util/url.py:444",
+      "py:httpx:httpx/_utils.py:15",
+      "py:jinja:src/jinja2/filters.py:49",
+      "py:werkzeug:src/werkzeug/http.py:1248",
+      "py:packaging:src/packaging/markers.py:324",
+      "py:jsonschema:jsonschema/_keywords.py:333",
+      "py:rich:rich/measure.py:125",
+      "py:urllib3:src/urllib3/util/util.py:19",
+      "py:httpx:httpx/_utils.py:229",
+      "py:jinja:src/jinja2/filters.py:546",
+      "py:werkzeug:src/werkzeug/http.py:1543",
+      "py:packaging:src/packaging/markers.py:368",
+      "py:jsonschema:jsonschema/_keywords.py:338",
+      "py:rich:rich/pretty.py:147",
+      "py:urllib3:src/urllib3/util/util.py:7",
+      "py:httpx:httpx/_utils.py:237",
+      "py:jinja:src/jinja2/filters.py:647",
+      "py:werkzeug:src/werkzeug/http.py:192",
+      "py:packaging:src/packaging/markers.py:453",
+      "py:jsonschema:jsonschema/_keywords.py:352",
+      "py:rich:rich/pretty.py:382",
+      "py:urllib3:src/urllib3/util/wait.py:113",
+      "py:httpx:httpx/_utils.py:79",
+      "py:jinja:src/jinja2/filters.py:700",
+      "py:werkzeug:src/werkzeug/http.py:231",
+      "py:packaging:src/packaging/markers.py:748",
+      "py:jsonschema:jsonschema/_keywords.py:378",
+      "py:rich:rich/pretty.py:46",
+      "py:urllib3:src/urllib3/util/wait.py:120",
+      "py:httpx:httpx/_utils.py:83",
+      "py:jinja:src/jinja2/filters.py:733",
+      "py:werkzeug:src/werkzeug/http.py:296",
+      "py:packaging:src/packaging/metadata.py:199",
+      "py:jsonschema:jsonschema/_keywords.py:384",
+      "py:rich:rich/pretty.py:545",
+      "py:urllib3:src/urllib3/util/wait.py:33",
+      "py:httpx:httpx/_utils.py:87",
+      "py:jinja:src/jinja2/filters.py:821",
+      "py:werkzeug:src/werkzeug/http.py:361",
+      "py:packaging:src/packaging/pylock.py:108",
+      "py:jsonschema:jsonschema/_keywords.py:39",
+      "py:rich:rich/pretty.py:56",
+      "py:urllib3:src/urllib3/util/wait.py:57",
+      "py:httpx:httpx/_utils.py:91",
+      "py:jinja:src/jinja2/filters.py:976",
+      "py:werkzeug:src/werkzeug/http.py:749",
+      "py:packaging:src/packaging/pylock.py:265",
+      "py:jsonschema:jsonschema/_keywords.py:394",
+      "py:rich:rich/pretty.py:79",
+      "py:urllib3:src/urllib3/util/wait.py:82",
+      "py:jinja:src/jinja2/filters.py:981",
+      "py:werkzeug:src/werkzeug/http.py:803",
+      "py:packaging:src/packaging/pylock.py:270",
+      "py:jsonschema:jsonschema/_keywords.py:412",
+      "py:rich:rich/protocol.py:9",
+      "py:jinja:src/jinja2/lexer.py:165",
+      "py:werkzeug:src/werkzeug/http.py:832",
+      "py:packaging:src/packaging/ranges.py:1049",
+      "py:jsonschema:jsonschema/_keywords.py:446",
+      "py:rich:rich/traceback.py:44",
+      "py:jinja:src/jinja2/lexer.py:193",
+      "py:werkzeug:src/werkzeug/http.py:884",
+      "py:packaging:src/packaging/ranges.py:132",
+      "py:jsonschema:jsonschema/_keywords.py:62",
+      "py:jinja:src/jinja2/lexer.py:206",
+      "py:werkzeug:src/werkzeug/http.py:901",
+      "py:packaging:src/packaging/ranges.py:187",
+      "py:jsonschema:jsonschema/_keywords.py:88",
+      "py:jinja:src/jinja2/loaders.py:25",
+      "py:werkzeug:src/werkzeug/http.py:927",
+      "py:packaging:src/packaging/ranges.py:227",
+      "py:jsonschema:jsonschema/_keywords.py:93",
+      "py:jinja:src/jinja2/nativetypes.py:16",
+      "py:werkzeug:src/werkzeug/http.py:985",
+      "py:packaging:src/packaging/ranges.py:265",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:113",
+      "py:jinja:src/jinja2/nodes.py:94",
+      "py:werkzeug:src/werkzeug/middleware/lint.py:35",
+      "py:packaging:src/packaging/ranges.py:398",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:132",
+      "py:jinja:src/jinja2/runtime.py:70",
+      "py:werkzeug:src/werkzeug/routing/rules.py:111",
+      "py:packaging:src/packaging/ranges.py:415",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:149",
+      "py:jinja:src/jinja2/runtime.py:77",
+      "py:werkzeug:src/werkzeug/routing/rules.py:87",
+      "py:packaging:src/packaging/ranges.py:424",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:165",
+      "py:jinja:src/jinja2/runtime.py:88",
+      "py:werkzeug:src/werkzeug/routing/rules.py:98",
+      "py:packaging:src/packaging/ranges.py:459",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:181",
+      "py:jinja:src/jinja2/sandbox.py:115",
+      "py:werkzeug:src/werkzeug/sansio/utils.py:165",
+      "py:packaging:src/packaging/ranges.py:470",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:206",
+      "py:jinja:src/jinja2/sandbox.py:152",
+      "py:werkzeug:src/werkzeug/sansio/utils.py:208",
+      "py:packaging:src/packaging/specifiers.py:1530",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:231",
+      "py:jinja:src/jinja2/utils.py:121",
+      "py:werkzeug:src/werkzeug/sansio/utils.py:25",
+      "py:packaging:src/packaging/specifiers.py:63",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:24",
+      "py:jinja:src/jinja2/utils.py:140",
+      "py:werkzeug:src/werkzeug/security.py:121",
+      "py:packaging:src/packaging/specifiers.py:72",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:244",
+      "py:jinja:src/jinja2/utils.py:164",
+      "py:werkzeug:src/werkzeug/serving.py:647",
+      "py:packaging:src/packaging/specifiers.py:823",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:339",
+      "py:jinja:src/jinja2/utils.py:174",
+      "py:werkzeug:src/werkzeug/serving.py:654",
+      "py:packaging:src/packaging/tags.py:1039",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:452",
+      "py:jinja:src/jinja2/utils.py:408",
+      "py:werkzeug:src/werkzeug/serving.py:664",
+      "py:packaging:src/packaging/tags.py:1052",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:49",
+      "py:werkzeug:src/werkzeug/serving.py:950",
+      "py:packaging:src/packaging/tags.py:1079",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:81",
+      "py:werkzeug:src/werkzeug/test.py:123",
+      "py:packaging:src/packaging/tags.py:1112",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:88",
+      "py:werkzeug:src/werkzeug/testapp.py:104",
+      "py:packaging:src/packaging/tags.py:331",
+      "py:jsonschema:jsonschema/_legacy_keywords.py:96",
+      "py:werkzeug:src/werkzeug/urls.py:181",
+      "py:packaging:src/packaging/tags.py:340",
+      "py:jsonschema:jsonschema/_types.py:34",
+      "py:werkzeug:src/werkzeug/urls.py:61",
+      "py:packaging:src/packaging/tags.py:362",
+      "py:jsonschema:jsonschema/_types.py:45",
+      "py:werkzeug:src/werkzeug/utils.py:135",
+      "py:packaging:src/packaging/tags.py:372",
+      "py:jsonschema:jsonschema/_utils.py:101",
+      "py:werkzeug:src/werkzeug/utils.py:599",
+      "py:packaging:src/packaging/tags.py:385",
+      "py:jsonschema:jsonschema/_utils.py:112",
+      "py:werkzeug:src/werkzeug/utils.py:638",
+      "py:packaging:src/packaging/tags.py:497"
     ],
     "rust": [
-      "rs:memchr:benchmarks/engines/libc/main.rs:91",
-      "rs:http:src/header/map.rs:3871",
-      "rs:regex:regex-automata/src/dfa/sparse.rs:2584",
-      "rs:bytes:src/buf/buf_impl.rs:88",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10004",
-      "rs:http:src/header/value.rs:551",
-      "rs:regex:regex-automata/src/nfa/thompson/backtrack.rs:1881",
-      "rs:bytes:src/lib.rs:116",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10013",
-      "rs:http:util/src/main.rs:1018",
-      "rs:regex:regex-automata/src/util/utf8.rs:101",
-      "rs:bytes:src/lib.rs:125",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10034",
-      "rs:http:util/src/main.rs:998",
-      "rs:regex:regex-lite/src/hir/parse.rs:1385",
-      "rs:bytes:tests/test_bytes_odd_alloc.rs:51",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10043",
-      "rs:regex:regex-syntax/src/ast/parse.rs:111",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10055",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10064",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10070",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10259",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10283",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10307",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10331",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10355",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10361",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10407",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10423",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10502",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10516",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10530",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10546",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10555",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10565",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10578",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10591",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10597",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10610",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10623",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10629",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10642",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10655",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10661",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10674",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10687",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10693",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10719",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10773",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10782",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10790",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:11022",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:2207",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:2211",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3499",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3527",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3537",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3715",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3726",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3743",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3757",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3768",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3778",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3788",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3798",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3807",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4221",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4235",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4244",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4271",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4286",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:42989",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:42997",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4301",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4316",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4326",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4336",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4492",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4531",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4568",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4846",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4860",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4874",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4886",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4952",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4976",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4984",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4997",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5017",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5109",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5135",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:52078",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:52086",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5214",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5478",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5492",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5656",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5788",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5853",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5864",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5892",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5908",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5918",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5936",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5950",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5958",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6064",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6073",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6159",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6169",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6176",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6196",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6203",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6256",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6264",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6457",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6464",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6583",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6610",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6635",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6691",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6703",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6718",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6726",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6740",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6754",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6779",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6814",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6882",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6899",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6979",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6987",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6998",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7058",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7065",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7072",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7079",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7086",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7093",
-      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7100"
+      "rs:hyper:src/proto/h1/io.rs:460",
+      "rs:rust-base64:src/engine/general_purpose/mod.rs:307",
+      "rs:strsim-rs:src/lib.rs:337",
+      "rs:rayon:rayon-demo/src/fibonacci/mod.rs:19",
+      "rs:itertools:benches/k_smallest.rs:13",
+      "rs:serde_json:src/error.rs:552",
+      "rs:rust-url:data-url/src/mime.rs:190",
+      "rs:rust-crc32fast:src/specialized/aarch64.rs:88",
+      "rs:tokio:tokio-util/src/codec/lines_codec.rs:99",
+      "rs:unicode-width:src/gen/props.rs:16",
+      "rs:hyper:src/proto/h1/role.rs:100",
+      "rs:rust-base64:tests/tests.rs:37",
+      "rs:strsim-rs:src/lib.rs:766",
+      "rs:rayon:rayon-demo/src/sieve/mod.rs:76",
+      "rs:itertools:benches/k_smallest.rs:23",
+      "rs:serde_json:src/read.rs:901",
+      "rs:rust-url:idna/src/punycode.rs:458",
+      "rs:rust-crc32fast:tests/exhaustive.rs:26",
+      "rs:tokio:tokio-util/src/util/memchr.rs:7",
+      "rs:hyper:tests/server.rs:3450",
+      "rs:rayon:rayon-demo/src/sort.rs:12",
+      "rs:itertools:benches/tuples.rs:12",
+      "rs:serde_json:src/value/mod.rs:286",
+      "rs:rust-url:idna/src/uts46.rs:137",
+      "rs:tokio:tokio/src/sync/mpsc/block.rs:417",
+      "rs:hyper:tests/server.rs:4224",
+      "rs:rayon:rayon-demo/src/sort.rs:8",
+      "rs:itertools:benches/tuples.rs:16",
+      "rs:rust-url:idna/src/uts46.rs:142",
+      "rs:tokio:tokio/src/util/memchr.rs:7",
+      "rs:rayon:src/str.rs:822",
+      "rs:itertools:benches/tuples.rs:8",
+      "rs:rust-url:idna/src/uts46.rs:467",
+      "rs:tokio:tokio/tests/fs_uring_read.rs:212",
+      "rs:rust-url:url/src/parser.rs:1769",
+      "rs:tokio:tokio/tests/fs_uring_statx.rs:304",
+      "rs:rust-url:url/src/parser.rs:185",
+      "rs:rust-url:url/src/quirks.rs:336",
+      "rs:rust-url:url/src/slicing.rs:42",
+      "rs:rust-url:url/tests/wpt.rs:238"
     ]
   },
   "llm_calls": 0,
@@ -374,23 +944,23 @@
   "slices": {
     "python": {
       "counts": {
-        "s1_semantic": 38,
-        "s4_near_miss": 80,
-        "s5_boilerplate": 40
+        "s1_semantic": 478,
+        "s4_near_miss": 400,
+        "s5_boilerplate": 199
       },
-      "sha256": "92bbc6c5cc11ab1eb6c6c88dfa59c10827293b1a2a836913b3afa842fb59f770",
-      "auc_abs_diff": 0.5069,
-      "auc_min_max": 0.4986
+      "sha256": "3a51571f125a539a99f614add1358347a0414aaf90f62321426f0d62a17f170d",
+      "auc_abs_diff": 0.499,
+      "auc_min_max": 0.4994
     },
     "rust": {
       "counts": {
-        "s1_semantic": 44,
-        "s4_near_miss": 60,
-        "s5_boilerplate": 60
+        "s1_semantic": 118,
+        "s4_near_miss": 84,
+        "s5_boilerplate": 36
       },
-      "sha256": "7ee0d42e9a59e688ccc448c5419eecc0414cc1e05ab0df65c43d7059cf68e8b0",
-      "auc_abs_diff": 0.5,
-      "auc_min_max": 0.5
+      "sha256": "66b4fbe321e67ab607fd21549ffec1832bf05d1038a04f4cb1601d063040cc91",
+      "auc_abs_diff": 0.5259,
+      "auc_min_max": 0.5023
     }
   },
   "protocol_deviations": {
@@ -442,7 +1012,7 @@
     }
   },
   "leakage_audit": {
-    "reference_files": 125,
+    "reference_files": 124,
     "reference_roots": [
       "engram-judge/tests",
       "engram-judge/scripts",
@@ -451,7 +1021,7 @@
       "engram/bench/corpus",
       "engram/tests"
     ],
-    "checked_pair_sides": 644,
+    "checked_pair_sides": 2630,
     "raw_sha256_collisions": 0,
     "normalized_token_hash_collisions": 0,
     "label_conflicts": 0,

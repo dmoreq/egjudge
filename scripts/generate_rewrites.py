@@ -16,6 +16,8 @@ import os
 import random
 import re
 import resource
+import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -48,12 +50,13 @@ class LaneConfig:
     workers: int
     use_reasoning_effort: bool = False
     max_tokens: int = 4096
+    is_cli: bool = False
 
 
 def extract_code_fallback(raw: str) -> str | None:
     """Fallback when a provider returns a fenced code block instead of JSON."""
     cleaned = re.sub(r"<(think|thinking)>.*?</\1>", "", raw or "", flags=re.DOTALL | re.IGNORECASE).strip()
-    m = re.search(r"```(?:python|rust)?\s*\n(.*?)```", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    m = re.search(r"```(?:python|rust|typescript|ts)?\s*\n(.*?)```", cleaned, flags=re.DOTALL | re.IGNORECASE)
     if m:
         return m.group(1).strip()
     return None
@@ -62,7 +65,7 @@ def extract_code_fallback(raw: str) -> str | None:
 @dataclass
 class LaneState:
     cfg: LaneConfig
-    client: OpenAI
+    client: OpenAI | None
     lock: threading.Lock = field(default_factory=threading.Lock)
     consecutive_errors: int = 0
     tripped: bool = False
@@ -126,13 +129,51 @@ def build_lanes(kaggle_env: Path, selected: set[str] | None = None) -> list[Lane
             models=["deepseek-flash"],
             workers=3,
         ))
-    if sec.get("GOOGLE_AI_STUDIO_API_KEY"):
+    google_models = [
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-3.1-flash-lite",
+        "gemma-4-31b-it",
+        "gemma-4-26b-a4b-it",
+    ]
+    for lane_name, env_key in (
+        ("google", "GOOGLE_AI_STUDIO_API_KEY"),
+        ("google_v2", "GOOGLE_AI_STUDIO_API_KEY_V2"),
+        ("google_v3", "GOOGLE_AI_STUDIO_API_KEY_V3"),
+        ("google_v4", "GOOGLE_AI_STUDIO_API_KEY_V4"),
+    ):
+        if sec.get(env_key):
+            specs.append(LaneConfig(
+                name=lane_name,
+                base_url="https://generativelanguage.googleapis.com/v1beta/openai",
+                api_key=sec[env_key],
+                models=google_models,
+                workers=2,
+            ))
+    if sec.get("OPEN_ROUTER_API_KEY"):
         specs.append(LaneConfig(
-            name="google",
-            base_url="https://generativelanguage.googleapis.com/v1beta/openai",
-            api_key=sec["GOOGLE_AI_STUDIO_API_KEY"],
-            models=["gemini-2.5-flash", "gemini-3.1-flash-lite"],
-            workers=2,
+            name="openrouter",
+            base_url="https://openrouter.ai/api/v1",
+            api_key=sec["OPEN_ROUTER_API_KEY"],
+            models=[
+                "google/gemma-4-31b-it:free",
+                "google/gemma-4-26b-a4b-it:free",
+                "z-ai/glm-5.3:free",
+                "nvidia/nemotron-3-ultra-550b-a55b:free",
+            ],
+            workers=3,
+        ))
+    if sec.get("GROQ_API_KEY"):
+        specs.append(LaneConfig(
+            name="groq",
+            base_url="https://api.groq.com/openai/v1",
+            api_key=sec["GROQ_API_KEY"],
+            models=["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+            workers=3,
         ))
     if sec.get("AMILIONSEEK_API_KEY"):
         specs.append(LaneConfig(
@@ -150,25 +191,88 @@ def build_lanes(kaggle_env: Path, selected: set[str] | None = None) -> list[Lane
             name="kaggle",
             base_url=base + "/openapi",
             api_key=keg["MODEL_PROXY_API_KEY"],
-            models=["google/gemini-3-flash-preview", "anthropic/claude-sonnet-5@default"],
+            models=["google/gemini-3-flash-preview", "openai/gpt-5.4-nano-2026-03-17"],
             workers=2,
             use_reasoning_effort=True,
         ))
 
+    if shutil.which("opencode"):
+        specs.append(LaneConfig(
+            name="opencode",
+            base_url="",
+            api_key="",
+            models=[
+                "opencode/deepseek-v4.1-flash-free",
+                "opencode/hy4-flash-free",
+            ],
+            workers=2,
+            is_cli=True,
+        ))
+
     if selected:
         specs = [s for s in specs if s.name in selected]
-    return [LaneState(cfg=s, client=OpenAI(base_url=s.base_url, api_key=s.api_key, timeout=45.0)) for s in specs]
+    return [
+        LaneState(
+            cfg=s,
+            client=None if s.is_cli else OpenAI(base_url=s.base_url, api_key=s.api_key, timeout=45.0),
+        )
+        for s in specs
+    ]
+
+
+def _call_opencode(model: str, prompt: str) -> str:
+    scratch = Path("/tmp/opencode-rewrite-cwd")
+    scratch.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(
+        ["opencode", "run", "-m", model, "--format", "json", prompt],
+        cwd=str(scratch),
+        capture_output=True,
+        text=True,
+        timeout=75,
+        check=False,
+    )
+    texts: list[str] = []
+    for line in (proc.stdout or "").splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "text":
+            txt = (ev.get("part") or {}).get("text")
+            if isinstance(txt, str) and txt.strip():
+                texts.append(txt)
+    return "\n".join(texts).strip()
 
 
 def call_model(lane: LaneState, model: str, language: str, text: str) -> tuple[str | None, str, float]:
     if lane.tripped:
         return None, f"tripped: {lane.trip_reason}", 0.0
     t0 = time.perf_counter()
+    prompt_text = PROMPT.format(language=language, text=text)
+    if lane.cfg.is_cli:
+        try:
+            raw = _call_opencode(model, f"{SYSTEM}\n\n{prompt_text}")
+            lat = (time.perf_counter() - t0) * 1000.0
+            parsed = extract_json(raw)
+            code = parsed.get("code").strip() if (parsed and isinstance(parsed.get("code"), str)) else extract_code_fallback(raw)
+            if not code:
+                lane.record_err(None, "parse-error")
+                return None, "parse-error", lat
+            lane.record_ok()
+            return code, "", lat
+        except Exception as exc:  # noqa: BLE001
+            lat = (time.perf_counter() - t0) * 1000.0
+            msg = f"{type(exc).__name__}: {exc}"
+            lane.record_err(None, msg)
+            return None, msg[:120], lat
     kwargs: dict = {
         "model": model,
         "messages": [
             {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": PROMPT.format(language=language, text=text)},
+            {"role": "user", "content": prompt_text},
         ],
         "max_tokens": lane.cfg.max_tokens,
     }
@@ -296,6 +400,65 @@ def collect_rust_units(corpora_file: Path, corpus_root: Path, f_repos: set[str],
     return units
 
 
+TS_FN_RE = re.compile(
+    r"^(?:export\s+(?:default\s+)?)?(?:(?:async\s+)?function\s+(?P<name>[A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(|(?:const|let)\s+(?P<arrow>[A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?(?:<[^>]*>\s*)?\([^)]*\)\s*(?::[^=]+)?=>\s*\{)"
+)
+
+
+def collect_typescript_units(corpora_file: Path, corpus_root: Path, f_repos: set[str],
+                             f_raw: set[str], f_norm: set[str], allow_clone: bool = True) -> list[dict]:
+    from extract_rust import _match_brace
+    specs = json.loads(corpora_file.read_text(encoding="utf-8")).get("typescript", [])
+    units, seen = [], set()
+    for spec in specs:
+        if spec["repo"] in f_repos:
+            continue
+        base = corpus_root / spec["dir"]
+        if not base.is_dir():
+            if not allow_clone:
+                continue
+            base = bd.ensure_corpus(corpus_root, spec)
+        ts_files = (
+            source_files(base, spec, ".ts")
+            + source_files(base, spec, ".js")
+            + source_files(base, spec, ".mjs")
+        )
+        for path in ts_files:
+            if path.name.endswith(".d.ts") or ".test." in path.name or ".spec." in path.name:
+                continue
+            try:
+                lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            except OSError:
+                continue
+            rel = str(path.relative_to(base))
+            idx = 0
+            while idx < len(lines):
+                m = TS_FN_RE.match(lines[idx].strip())
+                if not m:
+                    idx += 1
+                    continue
+                name = m.group("name") or m.group("arrow")
+                end = _match_brace(lines, idx)
+                if end < 0 or (end - idx + 1) > 80:
+                    idx += 1
+                    continue
+                text = "\n".join(lines[idx : end + 1])
+                idx = end + 1
+                toks = normalized_tokens(text)
+                if not (20 <= len(toks) <= 450):
+                    continue
+                nh = sha_norm(text)
+                if sha_raw(text) in f_raw or nh in f_norm or nh in seen:
+                    continue
+                seen.add(nh)
+                units.append({
+                    "repo": spec["repo"], "commit": spec["commit"], "file": rel,
+                    "line": idx, "qualname": name, "text": text,
+                    "tokens": len(toks), "callees": callees(text),
+                })
+    return units
+
+
 def validate_candidate(language: str, orig: dict, cand: str, f_raw: set[str], f_norm: set[str]) -> bool:
     if not cand or cand.strip() == orig["text"].strip():
         return False
@@ -309,6 +472,12 @@ def validate_candidate(language: str, orig: dict, cand: str, f_raw: set[str], f_
         except SyntaxError:
             return False
         return any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in tree.body)
+    if language == "typescript":
+        return (
+            cand.count("{") == cand.count("}")
+            and cand.count("{") > 0
+            and orig["qualname"] in cand
+        )
     # Rust: require balanced braces and `fn <name>` + rustc verify if primitive signature
     if cand.count("{") != cand.count("}") or f"fn {orig['qualname']}" not in cand:
         return False
@@ -357,7 +526,7 @@ def run_smoke(lanes: list[LaneState]) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["python-train", "python-dev", "rust-dev", "rust-train"], default="python-train")
+    parser.add_argument("--mode", choices=["python-train", "python-dev", "rust-dev", "rust-train", "typescript-train"], default="python-train")
     parser.add_argument("--smoke", action="store_true")
     parser.add_argument("--lanes", default="", help="comma-separated lane names")
     parser.add_argument("--target-rewrites", type=int, default=2000)
@@ -375,11 +544,17 @@ def main() -> int:
         return run_smoke(lanes)
 
     rng = random.Random(args.seed)
-    language = "rust" if args.mode in ("rust-dev", "rust-train") else "python"
-    if args.mode in ("python-train", "rust-train"):
+    language = (
+        "rust" if args.mode in ("rust-dev", "rust-train")
+        else ("typescript" if args.mode == "typescript-train" else "python")
+    )
+    if args.mode in ("python-train", "rust-train", "typescript-train"):
         corpora_file = REPO / "bench" / "train" / "corpora.json"
         forbidden_dirs = [REPO / "bench" / "datasets", REPO / "bench" / "dev" / "datasets"]
-        default_name = "rewrites_train_rust.jsonl" if language == "rust" else "rewrites_train.jsonl"
+        default_name = (
+            "rewrites_train_rust.jsonl" if language == "rust"
+            else ("ts_rewrites.jsonl" if language == "typescript" else "rewrites_train.jsonl")
+        )
         out_path = Path(args.out or REPO / ".tmp" / "data" / default_name)
     else:
         corpora_file = REPO / "bench" / "dev" / "corpora.json"
@@ -392,6 +567,8 @@ def main() -> int:
     if language == "rust":
         units = collect_rust_units(corpora_file, corpus_root, f_repos, f_raw, f_norm,
                                    allow_clone=(args.mode == "rust-train"))
+    elif language == "typescript":
+        units = collect_typescript_units(corpora_file, corpus_root, f_repos, f_raw, f_norm, allow_clone=True)
     else:
         units = collect_python_units(corpora_file, corpus_root, f_repos, f_raw, f_norm)
     rng.shuffle(units)
@@ -446,7 +623,7 @@ def main() -> int:
                     written_pos += 1
                     sid = f"{u['repo']}:{u['file']}:{u['line']}"
                     tag = f"{lane.cfg.name}:{model}"
-                    pref = "rs" if language == "rust" else "py"
+                    pref = "rs" if language == "rust" else ("ts" if language == "typescript" else "py")
                     buf.append({
                         "pair_id": f"{pref}-rw-{written_pos:05d}-pos", "language": language,
                         "slice": "s1_semantic", "subgroup": f"rewrite_{lane.cfg.name}",

@@ -374,6 +374,210 @@
       "roots": [
         "src"
       ]
+    },
+    {
+      "repo": "rapidfuzz/strsim-rs",
+      "url": "https://github.com/rapidfuzz/strsim-rs.git",
+      "commit": "186d59bb71c7797915f9113f86489c9a4bf4268a",
+      "license": "MIT",
+      "dir": "strsim-rs",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "rust-num/num-integer",
+      "url": "https://github.com/rust-num/num-integer.git",
+      "commit": "765fd9b3eb9397471d41b9f613e530f6d9d6383f",
+      "license": "MIT OR Apache-2.0",
+      "dir": "num-integer",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "dtolnay/itoa",
+      "url": "https://github.com/dtolnay/itoa.git",
+      "commit": "9339ca99a43c550b5ee36e2afe524d1c90413461",
+      "license": "MIT OR Apache-2.0",
+      "dir": "itoa",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "marshallpierce/rust-base64",
+      "url": "https://github.com/marshallpierce/rust-base64.git",
+      "commit": "0695a61d83f568f4892ac3036001925a9b5c375b",
+      "license": "MIT OR Apache-2.0",
+      "dir": "rust-base64",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "KokaKiwi/rust-hex",
+      "url": "https://github.com/KokaKiwi/rust-hex.git",
+      "commit": "e25a8701f7f6b5ec4acedffcb4a45cfb69cc34eb",
+      "license": "MIT OR Apache-2.0",
+      "dir": "rust-hex",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "unicode-rs/unicode-width",
+      "url": "https://github.com/unicode-rs/unicode-width.git",
+      "commit": "f8c8b20d0ef0102dc4c136bcd5a1b39d2aef8a69",
+      "license": "MIT OR Apache-2.0",
+      "dir": "unicode-width",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "dtolnay/semver",
+      "url": "https://github.com/dtolnay/semver.git",
+      "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
+      "license": "MIT OR Apache-2.0",
+      "dir": "semver",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "servo/rust-url",
+      "url": "https://github.com/servo/rust-url.git",
+      "commit": "270d956f6669fcecc47dba458af17e94881ec20e",
+      "license": "MIT OR Apache-2.0",
+      "dir": "rust-url",
+      "roots": [
+        "percent_encoding/src",
+        "url/src"
+      ]
+    },
+    {
+      "repo": "srijs/rust-crc32fast",
+      "url": "https://github.com/srijs/rust-crc32fast.git",
+      "commit": "cde6bff6692e2e3fbfb97cb62201b46a05a34bc5",
+      "license": "MIT OR Apache-2.0",
+      "dir": "rust-crc32fast",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "chronotope/chrono",
+      "url": "https://github.com/chronotope/chrono.git",
+      "commit": "e7742ad343abc486d11655b2b8e1a6520e6e82ec",
+      "license": "MIT OR Apache-2.0",
+      "dir": "chrono",
+      "roots": [
+        "src"
+      ]
+    }
+  ],
+  "typescript": [
+    {
+      "repo": "colinhacks/zod",
+      "url": "https://github.com/colinhacks/zod.git",
+      "commit": "e3309646b9165cffa3e0af305d9c01f6167bc2da",
+      "license": "MIT",
+      "dir": "zod",
+      "roots": [
+        "packages/zod/src",
+        "src"
+      ]
+    },
+    {
+      "repo": "sindresorhus/ky",
+      "url": "https://github.com/sindresorhus/ky.git",
+      "commit": "1feef4d0774c3704a5bf1e36f3c9f4e10367b72a",
+      "license": "MIT",
+      "dir": "ky",
+      "roots": [
+        "source"
+      ]
+    },
+    {
+      "repo": "date-fns/date-fns",
+      "url": "https://github.com/date-fns/date-fns.git",
+      "commit": "a9739fb3e5384a810e90d7376446f6d84ecc5029",
+      "license": "MIT",
+      "dir": "date-fns",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "unjs/ufo",
+      "url": "https://github.com/unjs/ufo.git",
+      "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
+      "license": "MIT",
+      "dir": "ufo",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "antfu/utils",
+      "url": "https://github.com/antfu/utils.git",
+      "commit": "91f8cf73bebddae8f7ebcac82e47c9bcba9805e2",
+      "license": "MIT",
+      "dir": "antfu-utils",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "pmndrs/zustand",
+      "url": "https://github.com/pmndrs/zustand.git",
+      "commit": "e76346b36c1e29e4de747996748fda3b22cda6d9",
+      "license": "MIT",
+      "dir": "zustand",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "chalk/chalk",
+      "url": "https://github.com/chalk/chalk.git",
+      "commit": "72110019e147683f60e13fa0ff5c14a0c27cd9fe",
+      "license": "MIT",
+      "dir": "chalk",
+      "roots": [
+        "source"
+      ]
+    },
+    {
+      "repo": "markedjs/marked",
+      "url": "https://github.com/markedjs/marked.git",
+      "commit": "0b4480e45ad790db7a7be84d9361a58162efadf9",
+      "license": "MIT",
+      "dir": "marked",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "sindresorhus/p-limit",
+      "url": "https://github.com/sindresorhus/p-limit.git",
+      "commit": "a8a6fbec4e0e866d6d779b10889bb4f5567e70eb",
+      "license": "MIT",
+      "dir": "p-limit",
+      "roots": [
+        "."
+      ]
+    },
+    {
+      "repo": "lodash/lodash",
+      "url": "https://github.com/lodash/lodash.git",
+      "commit": "2b5e6f7399a7b48005140b5d5c6bc6c0e62919a8",
+      "license": "MIT",
+      "dir": "lodash",
+      "roots": [
+        "src"
+      ]
     }
   ]
 }

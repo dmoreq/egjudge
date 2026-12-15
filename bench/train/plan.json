@@ -1,7 +1,14 @@
 {
   "python": {
-    "s1": 200,
+    "s1": 400,
     "natural": 100,
+    "s4_mutants": 200,
+    "s4_controls": 200,
+    "s5": 100
+  },
+  "rust": {
+    "s1": 180,
+    "natural": 20,
     "s4_mutants": 200,
     "s4_controls": 200,
     "s5": 100

@@ -700,6 +700,10 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     CACHE.mkdir(parents=True, exist_ok=True)
 
+    if args.max_llm_calls > 0:
+        # Imported before harvest: corpus repos like pydantic can shadow venv packages.
+        import rewrite_llm
+        from llm_client import Proxy, quota, quota_delta_usd
     py_sources, py_stats = harvest("python", root, specs["python"])
     rs_sources, rs_stats = harvest("rust", root, specs["rust"])
     print(f"python sources={len(py_sources)} stats={py_stats}")
@@ -726,9 +730,6 @@ def main() -> int:
         print(f"{language}: selected {len(picked)} sources for S1 of {len(sources)}")
 
     if args.max_llm_calls > 0:
-        # Imported lazily: offline slice rebuilds must run without `openai`.
-        import rewrite_llm
-        from llm_client import Proxy, quota, quota_delta_usd
         proxy = Proxy(ENV_PATH)
         quota_before = quota(KAGGLE_BIN)
     else:
@@ -753,11 +754,12 @@ def main() -> int:
         natural = picked[: plan["natural"]]
         cross = picked[plan["natural"] :]
         base = {spec["dir"]: ensure_corpus(root, spec) for spec in specs[language]}
+        repo_base = {spec["repo"]: base[spec["dir"]] for spec in specs[language]}
 
         for source in natural:
             candidate = None
             if language == "python":
-                module = python_module(base[source.repo.split("/")[1]], source.file)
+                module = python_module(repo_base[source.repo], source.file)
                 candidate = natural_python(source.text, module, source.qualname)
             else:
                 candidate = natural_rust(_rust_unit(source))
@@ -847,7 +849,7 @@ def main() -> int:
                 if ratio(source.text, code) < 0.65:
                     return False, "length-ratio"
                 if language == "python":
-                    module = python_module(base[source.repo.split("/")[1]], source.file)
+                    module = python_module(repo_base[source.repo], source.file)
                     return verify_python(module, source.qualname, code)
                 return verify_rust(_rust_unit(source), code)
 
@@ -902,7 +904,7 @@ def main() -> int:
             texts: list[tuple[str, str]] = []
             try:
                 if language == "python":
-                    module = python_module(base[source.repo.split("/")[1]], source.file)
+                    module = python_module(repo_base[source.repo], source.file)
                     texts = [(kind, text) for kind, text in mutate.python_mutants(source.text, limit=24)
                              if harness.python_equivalent(module, source.qualname, text)[1].startswith("diverged")]
                 else:
@@ -930,7 +932,7 @@ def main() -> int:
             if controls >= plan["s4_controls"]:
                 break
             if language == "python":
-                module = python_module(base[source.repo.split("/")[1]], source.file)
+                module = python_module(repo_base[source.repo], source.file)
                 candidate = natural_python(source.text, module, source.qualname)
             else:
                 candidate = natural_rust(_rust_unit(source))
@@ -954,7 +956,7 @@ def main() -> int:
             if short_pairs >= plan["s5"]:
                 break
             if language == "python":
-                module = python_module(base[source.repo.split("/")[1]], source.file)
+                module = python_module(repo_base[source.repo], source.file)
                 candidate = natural_python(source.text, module, source.qualname)
             else:
                 candidate = natural_rust(_rust_unit(source))

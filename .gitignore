@@ -10,3 +10,9 @@ tests/corpus/bigclonebench_balanced.jsonl
 bench/results/
 bench/.corpus/
 bench/.venv/
+bench/train/*.jsonl
+bench/train/*.meta.json
+bench/train/datasets/
+bench/train/MANIFEST.sha256
+bench/train/leakage_vs_*.json
+bench/dev/results/
