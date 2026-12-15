@@ -3,6 +3,19 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.1.7] - 2026-12-16
+
+### Added
+- Batched forward pass (`src/model/batch.rs`) and in-process embedding cache (`src/embed_cache.rs`) in `serve` / `bi_encoder`, reducing `bench/` Track A Metal p50 latency to `2.4 ms` (Python) and `0.9 ms` (Rust).
+- `v3` INT8 checkpoints (`python-6l-v3`, `rust-6l-v3`, `typescript-6l-v3`; `27.2 MB` each): Rust `S1` reaches `1.000` F1 / `1.000` AUC (`n=60`), Python `S1` `0.995` F1 / `1.000` AUC (`n=200`), and TypeScript `0.995` F1 (`n=200`, `8.7 ms` p50).
+- TypeScript/JavaScript extraction & rewrite support (`scripts/generate_rewrites.py`), generic git-history refactor miner (`scripts/mine_git_rewrites.py`), and `v3` benchmark report (`docs/reports/2026-12-16_v3-benchmark-report.md`).
+
+### Changed
+- Streamlined `README.md` to lead with `v3` benchmark results and moved detailed CLI/`serve`/calibration documentation to `docs/usage.md`.
+
+### Fixed
+- Dataset harness (`bench/scripts/harness.py`, `bench/scripts/build_datasets.py`, `bench/scripts/rewrite_llm.py`): added 2s `SIGALRM` execution timeout, `(Exception, SystemExit)` import guard, `fd`/`path` parameter guard, `repo_base` lookup, and cleaner JSON rewrite prompt.
+
 ## [1.1.6] - 2026-12-15
 
 ### Added
