@@ -1,7 +1,7 @@
-# `engram-judge` Model Engineering Playbook (v1.0.0 -> v1.1.5)
+# `engram-judge` Model Engineering Playbook (v1.0.0 -> v1.1.6)
 
-- **Date**: `2026-12-14`
-- **Repository**: `engram-judge` `v1.1.5` (`7e4e107`)
+- **Date**: `2026-12-15`
+- **Repository**: `engram-judge` `v1.1.6` (`bench/py-v2-ablation` -> `chore/release-v1.1.6`)
 - **Hardware**: Apple M3 (Metal, batch 1, `target/release/eg-judge`), Colab T4, RTX PRO 6000 Blackwell (96 GB)
 - **Protocols**:
   - `P1` (shipped runtime): `cosine(a, b) * syntax_factor(a, b)` with no typed veto.
@@ -10,7 +10,7 @@
 
 ## TL;DR
 
-`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer per-row INT8 bi-encoders (`engram/python-6l`: `30.74 MB`, `9.6 ms` p50, `125.8 MB` RSS, `0.9893` AUC; `engram/rust-6l`: `29.28 MB`, `41.4 ms` p50, `124.6 MB` RSS, `0.9414` AUC).
+`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer per-row INT8 bi-encoders (`engram/python-6l` v2 `Opt-2`: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2 `Opt-1`: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`).
 
 Three engineering levers drove the outcome: isolating training per language, fixing length-confounded evaluation plus context-window truncation (`+0.2939` Rust AUC), and pairing batched Metal sliding-window SDPA with lazy on-device INT8 embedding dequantisation.
 
@@ -29,7 +29,8 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 | `engram/python-6l` (v1) | INT8 | `0.9417` (`0.9893`, `s1_multilang`) | `0.578` (`bench/`, `n=80`) | `out of scope` | `out of scope` | `9.6 ms` (`22.8 ms`) | `125.8 MB` | `30.74 MB` |
 | `rust-10l` (reference) | F16 | `out of scope` | `out of scope` | `0.9421` (`0.8716` @ `0.44`) | `0.9956` | `72.6 ms` (`115.3 ms`) | `187.2 MB` | `65.90 MB` |
 | `engram/rust-6l` (`KD-6L-BI`) | F16 | `out of scope` | `out of scope` | `0.9405` (`0.8841` @ `0.53`) | `0.9983` | `40.5 ms` (`62.3 ms`) | `167.0 MB` | `55.87 MB` |
-| **`engram/rust-6l` (shipped)** | **INT8** | `out of scope` | `out of scope` | **`0.9414` (`0.8841` @ `0.53`)** | **`0.9985`** | **`41.4 ms` (`59.4 ms`)** | **`124.6 MB`** | **`29.28 MB`** |
+| **`engram/rust-6l` v2 (`Opt-1`, shipped)** | **INT8** | `out of scope` | `out of scope` | **`1.000` (`0.966`, `bench/` S1)** | `1.000` (Hybrid S4, `n=16`) | **`5.35 ms`** (`11.61 ms`) | **`118.8 MB`** | **`27.93 MB`** |
+| `engram/rust-6l` (v1) | INT8 | `out of scope` | `out of scope` | `0.9414` (`0.8841` @ `0.53`) | `0.9985` | `41.4 ms` (`59.4 ms`) | `124.6 MB` | `29.28 MB` |
 | `A1 KD2-4L-Global` (Wave 2) | F16 | `out of scope` | `out of scope` | `0.9056` (`not measured`) | `1.0000` | `20.9 ms` (`32.9 ms`) | `156.8 MB` | `50.9 MB` |
 | `A2 KD2-Minitron-6L-256H` | F16 | `out of scope` | `out of scope` | `0.9015` (`not measured`) | `1.0000` | `22.0 ms` (`32.6 ms`) | `131.3 MB` | `34.6 MB` |
 | `A3 KD2-6L-BI-W384` | F16 | `out of scope` | `out of scope` | `0.9265` (`not measured`) | `1.0000` | `37.2 ms` (`56.6 ms`) | `163.4 MB` | `53.2 MB` |

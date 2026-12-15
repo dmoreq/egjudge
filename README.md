@@ -14,7 +14,7 @@ Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize.
 | Language | Checkpoint | Hub repository | Disk | `s1` AUC (F1) | p50 (Metal) | Peak RSS | Default `max_len` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `python` | `engram/python-6l` (`v2`, `Opt-2`) | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) | 27.9 MB | 1.000 (1.000, `bench/`) | 5.9–10.0 ms | 124.8 MB | 512 |
-| `rust` | `engram/rust-6l` | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) | 29.3 MB | 0.9414 (0.8841) | 41.4 ms | 124.6 MB | 2048 |
+| `rust` | `engram/rust-6l` (`v2`, `Opt-1`) | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) | 27.9 MB | 1.000 (0.966, `bench/`) | 5.35 ms (S1) | 118.8 MB | 2048 |
 
 `owl-int4` (12 layers, 4 languages) stays on the Hub as a superseded release.
 
@@ -33,7 +33,7 @@ One checkpoint per source language. The model root holds `index.json`:
 {"schema": 1, "default": "python",
  "languages": {
    "python": {"dir": "python-6l", "checkpoint": "engram/python-6l", "threshold": 0.7265, "max_len": 512},
-   "rust":   {"dir": "rust-6l",   "checkpoint": "engram/rust-6l",   "threshold": 0.53, "max_len": 2048}
+   "rust":   {"dir": "rust-6l",   "checkpoint": "engram/rust-6l",   "threshold": 0.538, "max_len": 2048}
  }}
 ```
 
@@ -51,7 +51,7 @@ One checkpoint per source language. The model root holds `index.json`:
 hf download DMoreQ/engram-judge-python --local-dir ~/.engram/judge/models/python-6l
 hf download DMoreQ/engram-judge-rust   --local-dir ~/.engram/judge/models/rust-6l
 cat <<'JSON' > ~/.engram/judge/models/index.json
-{"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.7265,"max_len":512},"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l","threshold":0.53,"max_len":2048}}}
+{"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.7265,"max_len":512},"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l","threshold":0.538,"max_len":2048}}}
 JSON
 export EG_ENGRAM_MODELS=~/.engram/judge/models
 
@@ -61,7 +61,7 @@ cargo run --release -- similarity --language rust \
 ```
 
 ```json
-{"language":"rust","decision":"duplicate","similarity":0.868,"threshold":0.53,"latency_ms":72.3,"device":"metal"}
+{"language":"rust","decision":"duplicate","similarity":0.868,"threshold":0.538,"latency_ms":72.3,"device":"metal"}
 ```
 
 Subcommands:
