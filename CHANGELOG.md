@@ -110,7 +110,7 @@ All notable changes to `engram-judge` are documented here. Format follows
 - `eg-judge embed --stdin` batch mode (1 MiB bounded input, ordered JSON output with `"index"`).
 - Deterministic length-tier and distinct-token syntax penalty (`bi_encoder::syntax_factor`) for code similarity scoring.
 - `recipe.json` threshold calibration support alongside the `owl-int4` model directory.
-- Repository conventions ([AGENTS.md](AGENTS.md)) and updated [MODEL_CARD.md](MODEL_CARD.md) / [README.md](README.md).
+- Repository conventions ([AGENTS.md](AGENTS.md)) and updated [model cards](docs/models/python-6l.md) / [README.md](README.md).
 
 ### Changed
 - Standardized bi-encoder CLI (`similarity`, `embed`, `serve`, `bench`, `device-info`) with `--dtype f16` support on Metal/CPU and shared bounded NDJSON reader (`batch::read_bounded`).

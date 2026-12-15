@@ -2,6 +2,11 @@
   <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
 </p>
 
+[![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg)](LICENSE-MIT)
+[![Rust 1.90+](https://img.shields.io/badge/rust-1.90%2B-orange.svg)](CONTRIBUTING.md)
+[![Offline](https://img.shields.io/badge/runtime-100%25%20offline-success.svg)](SECURITY.md)
+[![Compute](https://img.shields.io/badge/device-Metal%20%7C%20CPU-0EA5E9.svg)](docs/usage.md)
+
 Offline semantic judge for `engram`'s gray-zone code similarity and embedding tasks. Single native Rust binary (`eg-judge`), zero network, zero background daemons, zero Python at runtime.
 
 ---
@@ -43,6 +48,20 @@ Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` 
 | `openai/gpt-5.4-nano` | Py / Rs | `0.990` / `0.983` | `0.963` / `0.923` | `1.000` / `1.000` | `1,063 / 946 ms` | API | `$0.06` |
 
 </details>
+
+---
+
+## Evolution (`v1.0` -> `v3`)
+
+<p align="center">
+  <img src="assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 owl-int4 to v3" />
+</p>
+
+## Architecture
+
+<p align="center">
+  <img src="assets/architecture-pipeline.svg" width="100%" alt="engram-judge offline inference architecture pipeline" />
+</p>
 
 ---
 
