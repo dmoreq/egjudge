@@ -1,0 +1,12 @@
+{
+  "arm": "eg-judge-metal",
+  "veto_count": {},
+  "threshold": null,
+  "pairs": 158,
+  "runs": 1,
+  "swap": false,
+  "wall_ms": 1513.9,
+  "spend": {},
+  "disk_mb": 55.85,
+  "out": "bench/dev/results/arm-opt0.jsonl"
+}

@@ -1,0 +1,150 @@
+{
+  "_comment": "Dev-Calibration corpora. Disjoint at repository level from the frozen bench corpora (cattrs, requests, clap, ripgrep) so a threshold fitted here cannot leak a bench pair. Licences: BSD-3-Clause or MIT/Apache-2.0 only.",
+  "python": [
+    {
+      "repo": "pallets/click",
+      "url": "https://github.com/pallets/click.git",
+      "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+      "license": "BSD-3-Clause",
+      "dir": "click",
+      "roots": [
+        "src/click"
+      ]
+    },
+    {
+      "repo": "python-attrs/attrs",
+      "url": "https://github.com/python-attrs/attrs.git",
+      "commit": "d58e3a2c63cb392ffae9503ba49f547a3033a403",
+      "license": "MIT",
+      "dir": "attrs",
+      "roots": [
+        "src/attr",
+        "src/attrs"
+      ]
+    },
+    {
+      "repo": "pallets/itsdangerous",
+      "url": "https://github.com/pallets/itsdangerous.git",
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+      "license": "BSD-3-Clause",
+      "dir": "itsdangerous",
+      "roots": [
+        "src/itsdangerous"
+      ]
+    }
+  ],
+  "rust": [
+    {
+      "repo": "rust-lang/regex",
+      "url": "https://github.com/rust-lang/regex.git",
+      "commit": "fde4946d4a3cb367338a21493ec91ec7106a12b4",
+      "license": "MIT OR Apache-2.0",
+      "dir": "regex",
+      "roots": [
+        "regex-automata/src",
+        "regex-syntax/src"
+      ]
+    },
+    {
+      "repo": "tokio-rs/bytes",
+      "url": "https://github.com/tokio-rs/bytes.git",
+      "commit": "67edc2b999d669eb4f471aff576e213dbcb58871",
+      "license": "MIT",
+      "dir": "bytes",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "seanmonstar/httparse",
+      "url": "https://github.com/seanmonstar/httparse.git",
+      "commit": "226f30c2f26b63a294a969298f1b6de7fef80411",
+      "license": "MIT OR Apache-2.0",
+      "dir": "httparse",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "serde-rs/serde",
+      "url": "https://github.com/serde-rs/serde.git",
+      "commit": "0233d417233589e5429d6235cacdb93d738d543a",
+      "license": "MIT OR Apache-2.0",
+      "dir": "serde",
+      "roots": [
+        "serde/src"
+      ]
+    },
+    {
+      "repo": "hyperium/http",
+      "url": "https://github.com/hyperium/http.git",
+      "commit": "e8e7ef18e368a8a3a1f89a29a43aa0a3f181845d",
+      "license": "MIT OR Apache-2.0",
+      "dir": "http",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "rust-lang/log",
+      "url": "https://github.com/rust-lang/log.git",
+      "commit": "38d4dd42bac93ebca745e1d5e935205275ae8861",
+      "license": "MIT OR Apache-2.0",
+      "dir": "log",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "dtolnay/anyhow",
+      "url": "https://github.com/dtolnay/anyhow.git",
+      "commit": "d31ea48146d747359f550c4df79914b9c75aeefe",
+      "license": "MIT OR Apache-2.0",
+      "dir": "anyhow",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "dtolnay/thiserror",
+      "url": "https://github.com/dtolnay/thiserror.git",
+      "commit": "aa7e8161d55acd7792f4e3d1d9b1b3052134dfaf",
+      "license": "MIT OR Apache-2.0",
+      "dir": "thiserror",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "BurntSushi/memchr",
+      "url": "https://github.com/BurntSushi/memchr.git",
+      "commit": "9a179612d1a534ccd33546b9b21b44cc4ab3dfa6",
+      "license": "MIT OR Unlicense",
+      "dir": "memchr",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "rust-lang/hashbrown",
+      "url": "https://github.com/rust-lang/hashbrown.git",
+      "commit": "b904f429334da7da91aa10e3cabf43889e3cfc11",
+      "license": "MIT OR Apache-2.0",
+      "dir": "hashbrown",
+      "roots": [
+        "src"
+      ]
+    },
+    {
+      "repo": "tokio-rs/tracing",
+      "url": "https://github.com/tokio-rs/tracing.git",
+      "commit": "501518429e224776e5b1d93f00f857d2ffd581a4",
+      "license": "MIT",
+      "dir": "tracing",
+      "roots": [
+        "tracing-core/src",
+        "tracing/src"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,461 @@
+{
+  "generated_at": "2026-12-14T10:32:22.704259+00:00",
+  "corpora": {
+    "_comment": "Dev-Calibration corpora. Disjoint at repository level from the frozen bench corpora (cattrs, requests, clap, ripgrep) so a threshold fitted here cannot leak a bench pair. Licences: BSD-3-Clause or MIT/Apache-2.0 only.",
+    "python": [
+      {
+        "repo": "pallets/click",
+        "url": "https://github.com/pallets/click.git",
+        "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+        "license": "BSD-3-Clause",
+        "dir": "click",
+        "roots": [
+          "src/click"
+        ]
+      },
+      {
+        "repo": "python-attrs/attrs",
+        "url": "https://github.com/python-attrs/attrs.git",
+        "commit": "d58e3a2c63cb392ffae9503ba49f547a3033a403",
+        "license": "MIT",
+        "dir": "attrs",
+        "roots": [
+          "src/attr",
+          "src/attrs"
+        ]
+      },
+      {
+        "repo": "pallets/itsdangerous",
+        "url": "https://github.com/pallets/itsdangerous.git",
+        "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+        "license": "BSD-3-Clause",
+        "dir": "itsdangerous",
+        "roots": [
+          "src/itsdangerous"
+        ]
+      }
+    ],
+    "rust": [
+      {
+        "repo": "rust-lang/regex",
+        "url": "https://github.com/rust-lang/regex.git",
+        "commit": "fde4946d4a3cb367338a21493ec91ec7106a12b4",
+        "license": "MIT OR Apache-2.0",
+        "dir": "regex",
+        "roots": [
+          "regex-automata/src",
+          "regex-syntax/src"
+        ]
+      },
+      {
+        "repo": "tokio-rs/bytes",
+        "url": "https://github.com/tokio-rs/bytes.git",
+        "commit": "67edc2b999d669eb4f471aff576e213dbcb58871",
+        "license": "MIT",
+        "dir": "bytes",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "seanmonstar/httparse",
+        "url": "https://github.com/seanmonstar/httparse.git",
+        "commit": "226f30c2f26b63a294a969298f1b6de7fef80411",
+        "license": "MIT OR Apache-2.0",
+        "dir": "httparse",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "serde-rs/serde",
+        "url": "https://github.com/serde-rs/serde.git",
+        "commit": "0233d417233589e5429d6235cacdb93d738d543a",
+        "license": "MIT OR Apache-2.0",
+        "dir": "serde",
+        "roots": [
+          "serde/src"
+        ]
+      },
+      {
+        "repo": "hyperium/http",
+        "url": "https://github.com/hyperium/http.git",
+        "commit": "e8e7ef18e368a8a3a1f89a29a43aa0a3f181845d",
+        "license": "MIT OR Apache-2.0",
+        "dir": "http",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "rust-lang/log",
+        "url": "https://github.com/rust-lang/log.git",
+        "commit": "38d4dd42bac93ebca745e1d5e935205275ae8861",
+        "license": "MIT OR Apache-2.0",
+        "dir": "log",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "dtolnay/anyhow",
+        "url": "https://github.com/dtolnay/anyhow.git",
+        "commit": "d31ea48146d747359f550c4df79914b9c75aeefe",
+        "license": "MIT OR Apache-2.0",
+        "dir": "anyhow",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "dtolnay/thiserror",
+        "url": "https://github.com/dtolnay/thiserror.git",
+        "commit": "aa7e8161d55acd7792f4e3d1d9b1b3052134dfaf",
+        "license": "MIT OR Apache-2.0",
+        "dir": "thiserror",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "BurntSushi/memchr",
+        "url": "https://github.com/BurntSushi/memchr.git",
+        "commit": "9a179612d1a534ccd33546b9b21b44cc4ab3dfa6",
+        "license": "MIT OR Unlicense",
+        "dir": "memchr",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "rust-lang/hashbrown",
+        "url": "https://github.com/rust-lang/hashbrown.git",
+        "commit": "b904f429334da7da91aa10e3cabf43889e3cfc11",
+        "license": "MIT OR Apache-2.0",
+        "dir": "hashbrown",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "tokio-rs/tracing",
+        "url": "https://github.com/tokio-rs/tracing.git",
+        "commit": "501518429e224776e5b1d93f00f857d2ffd581a4",
+        "license": "MIT",
+        "dir": "tracing",
+        "roots": [
+          "tracing-core/src",
+          "tracing/src"
+        ]
+      }
+    ]
+  },
+  "sources": {
+    "python": {
+      "candidates": 174,
+      "verified": 84
+    },
+    "rust": {
+      "candidates": 333,
+      "verified": 203
+    }
+  },
+  "selected": {
+    "python": [
+      "py:click:src/click/_base_utils.py:7",
+      "py:itsdangerous:src/itsdangerous/encoding.py:11",
+      "py:attrs:src/attr/_compat.py:98",
+      "py:click:src/click/_compat.py:154",
+      "py:itsdangerous:src/itsdangerous/encoding.py:20",
+      "py:attrs:src/attr/_config.py:23",
+      "py:click:src/click/_compat.py:163",
+      "py:itsdangerous:src/itsdangerous/encoding.py:53",
+      "py:attrs:src/attr/_funcs.py:152",
+      "py:click:src/click/_compat.py:176",
+      "py:itsdangerous:src/itsdangerous/signer.py:40",
+      "py:attrs:src/attr/_funcs.py:354",
+      "py:click:src/click/_compat.py:194",
+      "py:itsdangerous:src/itsdangerous/signer.py:67",
+      "py:attrs:src/attr/_make.py:1256",
+      "py:click:src/click/_compat.py:212",
+      "py:attrs:src/attr/_make.py:1284",
+      "py:click:src/click/_compat.py:22",
+      "py:attrs:src/attr/_make.py:1327",
+      "py:click:src/click/_compat.py:221",
+      "py:attrs:src/attr/_make.py:1626",
+      "py:click:src/click/_compat.py:230",
+      "py:attrs:src/attr/_make.py:1634",
+      "py:click:src/click/_compat.py:287",
+      "py:attrs:src/attr/_make.py:1644",
+      "py:click:src/click/_compat.py:303",
+      "py:attrs:src/attr/_make.py:1730",
+      "py:click:src/click/_compat.py:319",
+      "py:attrs:src/attr/_make.py:1779",
+      "py:click:src/click/_compat.py:326",
+      "py:attrs:src/attr/_make.py:1852",
+      "py:click:src/click/_compat.py:333",
+      "py:attrs:src/attr/_make.py:2022",
+      "py:click:src/click/_compat.py:361",
+      "py:attrs:src/attr/_make.py:2030",
+      "py:click:src/click/_compat.py:43",
+      "py:attrs:src/attr/_make.py:2099",
+      "py:click:src/click/_compat.py:495",
+      "py:attrs:src/attr/_make.py:2116",
+      "py:click:src/click/_compat.py:502",
+      "py:attrs:src/attr/_make.py:2140",
+      "py:click:src/click/_compat.py:51",
+      "py:attrs:src/attr/_make.py:217",
+      "py:click:src/click/_compat.py:540",
+      "py:attrs:src/attr/_make.py:231",
+      "py:click:src/click/_termui_impl.py:518",
+      "py:attrs:src/attr/_make.py:2451",
+      "py:click:src/click/_termui_impl.py:867",
+      "py:attrs:src/attr/_make.py:295",
+      "py:click:src/click/core.py:104",
+      "py:attrs:src/attr/_make.py:313",
+      "py:click:src/click/core.py:109",
+      "py:attrs:src/attr/_make.py:320",
+      "py:click:src/click/core.py:150",
+      "py:attrs:src/attr/_make.py:353",
+      "py:click:src/click/core.py:173",
+      "py:attrs:src/attr/converters.py:123",
+      "py:click:src/click/core.py:2602",
+      "py:attrs:src/attr/filters.py:10",
+      "py:click:src/click/core.py:65"
+    ],
+    "rust": [
+      "rs:memchr:benchmarks/engines/libc/main.rs:91",
+      "rs:http:src/header/map.rs:3871",
+      "rs:regex:regex-automata/src/dfa/sparse.rs:2584",
+      "rs:bytes:src/buf/buf_impl.rs:88",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10004",
+      "rs:http:src/header/value.rs:551",
+      "rs:regex:regex-automata/src/nfa/thompson/backtrack.rs:1881",
+      "rs:bytes:src/lib.rs:116",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10013",
+      "rs:http:util/src/main.rs:1018",
+      "rs:regex:regex-automata/src/util/utf8.rs:101",
+      "rs:bytes:src/lib.rs:125",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10034",
+      "rs:http:util/src/main.rs:998",
+      "rs:regex:regex-lite/src/hir/parse.rs:1385",
+      "rs:bytes:tests/test_bytes_odd_alloc.rs:51",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10043",
+      "rs:regex:regex-syntax/src/ast/parse.rs:111",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10055",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10064",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10070",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10259",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10283",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10307",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10331",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10355",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10361",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10407",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10423",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10502",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10516",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10530",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10546",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10555",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10565",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10578",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10591",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10597",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10610",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10623",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10629",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10642",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10655",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10661",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10674",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10687",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10693",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10719",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10773",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10782",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:10790",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:11022",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:2207",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:2211",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3499",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3527",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3537",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3715",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3726",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3743",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3757",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3768",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3778",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3788",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3798",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:3807",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4221",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4235",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4244",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4271",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4286",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:42989",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:42997",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4301",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4316",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4326",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4336",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4492",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4531",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4568",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4846",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4860",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4874",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4886",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4952",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4976",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4984",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:4997",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5017",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5109",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5135",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:52078",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:52086",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5214",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5478",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5492",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5656",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5788",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5853",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5864",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5892",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5908",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5918",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5936",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5950",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:5958",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6064",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6073",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6159",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6169",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6176",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6196",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6203",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6256",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6264",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6457",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6464",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6583",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6610",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6635",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6691",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6703",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6718",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6726",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6740",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6754",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6779",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6814",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6882",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6899",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6979",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6987",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:6998",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7058",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7065",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7072",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7079",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7086",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7093",
+      "rs:memchr:benchmarks/haystacks/code/rust-library.rs:7100"
+    ]
+  },
+  "llm_calls": 0,
+  "spend": {
+    "daily_usd": 0.0,
+    "monthly_usd": 0.0
+  },
+  "slices": {
+    "python": {
+      "counts": {
+        "s1_semantic": 38,
+        "s4_near_miss": 80,
+        "s5_boilerplate": 40
+      },
+      "sha256": "92bbc6c5cc11ab1eb6c6c88dfa59c10827293b1a2a836913b3afa842fb59f770",
+      "auc_abs_diff": 0.5069,
+      "auc_min_max": 0.4986
+    },
+    "rust": {
+      "counts": {
+        "s1_semantic": 44,
+        "s4_near_miss": 60,
+        "s5_boilerplate": 60
+      },
+      "sha256": "7ee0d42e9a59e688ccc448c5419eecc0414cc1e05ab0df65c43d7059cf68e8b0",
+      "auc_abs_diff": 0.5,
+      "auc_min_max": 0.5
+    }
+  },
+  "protocol_deviations": {
+    "s1_positives": {
+      "planned_per_language": 60,
+      "python": 60,
+      "rust": 44,
+      "cause": "executable-equivalence gate; 11 standalone-verifiable Rust free functions exist in clap+ripgrep, so Rust S1 tops out at 11 natural + 33 family rewrites"
+    },
+    "s4_pairs": {
+      "planned_per_language": 80,
+      "python": 80,
+      "rust": 20,
+      "cause": "a mutant is kept only when it fails the per-function unit tests; the verified Rust source pool bounds the mutant count"
+    },
+    "s5_pairs": {
+      "planned_per_language": 40,
+      "python": 40,
+      "rust": 13,
+      "cause": "short helpers that compile standalone are scarce in clap/ripgrep"
+    },
+    "jaccard_gate": {
+      "planned": [
+        0.15,
+        0.55
+      ],
+      "applied": [
+        0.15,
+        null
+      ],
+      "cause": "word-token Jaccard on 10-30 token functions cannot fall below 0.55; the upper bound is replaced by a guaranteed identifier alpha-rename plus a structural-change gate"
+    },
+    "models": {
+      "planned": 6,
+      "measured": 5,
+      "missing": "qwen/qwen3-next-80b-a3b-instruct",
+      "evidence": "proxy returns HTTP 404 through the SDK and HTTP 405 on /openai/chat/completions while the slug is still listed"
+    },
+    "statistics": {
+      "clustering": "bootstrap resamples source_id blocks, so a source that backs several family rewrites contributes one cluster"
+    },
+    "owner_decision_required": {
+      "question": "How should the Rust suite be raised beyond its measured cap?",
+      "mechanisms": [
+        "third MIT/Apache Rust corpus (changes criterion 1's enumerated list)",
+        "crate-level cargo test differential verification instead of rustc --test (new protocol for the Rust half)",
+        "publish the bounded Rust suite as-is"
+      ]
+    }
+  },
+  "leakage_audit": {
+    "reference_files": 125,
+    "reference_roots": [
+      "engram-judge/tests",
+      "engram-judge/scripts",
+      "engram-judge/docs",
+      "engram/bench/kaggle-eval/groundtruth",
+      "engram/bench/corpus",
+      "engram/tests"
+    ],
+    "checked_pair_sides": 644,
+    "raw_sha256_collisions": 0,
+    "normalized_token_hash_collisions": 0,
+    "label_conflicts": 0,
+    "collision_pair_ids": [],
+    "label_conflict_pair_ids": []
+  }
+}

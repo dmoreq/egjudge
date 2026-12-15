@@ -1,0 +1,218 @@
+{
+  "generated_at": "2026-12-14T08:22:56.716666+00:00",
+  "corpora": {
+    "_comment": "Dev-Calibration corpora. Disjoint at repository level from the frozen bench corpora (cattrs, requests, clap, ripgrep) so a threshold fitted here cannot leak a bench pair. Licences: BSD-3-Clause or MIT/Apache-2.0 only.",
+    "python": [
+      {
+        "repo": "pallets/click",
+        "url": "https://github.com/pallets/click.git",
+        "commit": "656c391b60c93f2cb052967f7e9c66a8d678900d",
+        "license": "BSD-3-Clause",
+        "dir": "click",
+        "roots": [
+          "src/click"
+        ]
+      },
+      {
+        "repo": "python-attrs/attrs",
+        "url": "https://github.com/python-attrs/attrs.git",
+        "commit": "d58e3a2c63cb392ffae9503ba49f547a3033a403",
+        "license": "MIT",
+        "dir": "attrs",
+        "roots": [
+          "src/attr",
+          "src/attrs"
+        ]
+      },
+      {
+        "repo": "pallets/itsdangerous",
+        "url": "https://github.com/pallets/itsdangerous.git",
+        "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+        "license": "BSD-3-Clause",
+        "dir": "itsdangerous",
+        "roots": [
+          "src/itsdangerous"
+        ]
+      }
+    ],
+    "rust": [
+      {
+        "repo": "rust-lang/regex",
+        "url": "https://github.com/rust-lang/regex.git",
+        "commit": "fde4946d4a3cb367338a21493ec91ec7106a12b4",
+        "license": "MIT OR Apache-2.0",
+        "dir": "regex",
+        "roots": [
+          "regex-automata/src",
+          "regex-syntax/src"
+        ]
+      },
+      {
+        "repo": "tokio-rs/bytes",
+        "url": "https://github.com/tokio-rs/bytes.git",
+        "commit": "67edc2b999d669eb4f471aff576e213dbcb58871",
+        "license": "MIT",
+        "dir": "bytes",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "seanmonstar/httparse",
+        "url": "https://github.com/seanmonstar/httparse.git",
+        "commit": "226f30c2f26b63a294a969298f1b6de7fef80411",
+        "license": "MIT OR Apache-2.0",
+        "dir": "httparse",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "serde-rs/serde",
+        "url": "https://github.com/serde-rs/serde.git",
+        "commit": "0233d417233589e5429d6235cacdb93d738d543a",
+        "license": "MIT OR Apache-2.0",
+        "dir": "serde",
+        "roots": [
+          "serde/src"
+        ]
+      },
+      {
+        "repo": "hyperium/http",
+        "url": "https://github.com/hyperium/http.git",
+        "commit": "e8e7ef18e368a8a3a1f89a29a43aa0a3f181845d",
+        "license": "MIT OR Apache-2.0",
+        "dir": "http",
+        "roots": [
+          "src"
+        ]
+      },
+      {
+        "repo": "rust-lang/log",
+        "url": "https://github.com/rust-lang/log.git",
+        "commit": "38d4dd42bac93ebca745e1d5e935205275ae8861",
+        "license": "MIT OR Apache-2.0",
+        "dir": "log",
+        "roots": [
+          "src"
+        ]
+      }
+    ]
+  },
+  "sources": {
+    "python": {
+      "candidates": 174,
+      "verified": 84
+    },
+    "rust": {
+      "candidates": 66,
+      "verified": 13
+    }
+  },
+  "selected": {
+    "python": [
+      "py:click:src/click/_base_utils.py:7",
+      "py:itsdangerous:src/itsdangerous/encoding.py:11",
+      "py:attrs:src/attr/_compat.py:98",
+      "py:click:src/click/_compat.py:154",
+      "py:itsdangerous:src/itsdangerous/encoding.py:20",
+      "py:attrs:src/attr/_config.py:23",
+      "py:click:src/click/_compat.py:163",
+      "py:itsdangerous:src/itsdangerous/encoding.py:53",
+      "py:attrs:src/attr/_funcs.py:152",
+      "py:click:src/click/_compat.py:176",
+      "py:itsdangerous:src/itsdangerous/signer.py:40",
+      "py:attrs:src/attr/_funcs.py:354",
+      "py:click:src/click/_compat.py:194",
+      "py:itsdangerous:src/itsdangerous/signer.py:67",
+      "py:attrs:src/attr/_make.py:1256",
+      "py:click:src/click/_compat.py:212",
+      "py:attrs:src/attr/_make.py:1284",
+      "py:click:src/click/_compat.py:22",
+      "py:attrs:src/attr/_make.py:1327",
+      "py:click:src/click/_compat.py:221",
+      "py:attrs:src/attr/_make.py:1626",
+      "py:click:src/click/_compat.py:230",
+      "py:attrs:src/attr/_make.py:1634",
+      "py:click:src/click/_compat.py:287",
+      "py:attrs:src/attr/_make.py:1644",
+      "py:click:src/click/_compat.py:303",
+      "py:attrs:src/attr/_make.py:1730",
+      "py:click:src/click/_compat.py:319",
+      "py:attrs:src/attr/_make.py:1779",
+      "py:click:src/click/_compat.py:326",
+      "py:attrs:src/attr/_make.py:1852",
+      "py:click:src/click/_compat.py:333",
+      "py:attrs:src/attr/_make.py:2022",
+      "py:click:src/click/_compat.py:361",
+      "py:attrs:src/attr/_make.py:2030",
+      "py:click:src/click/_compat.py:43",
+      "py:attrs:src/attr/_make.py:2099",
+      "py:click:src/click/_compat.py:495",
+      "py:attrs:src/attr/_make.py:2116",
+      "py:click:src/click/_compat.py:502",
+      "py:attrs:src/attr/_make.py:2140",
+      "py:click:src/click/_compat.py:51",
+      "py:attrs:src/attr/_make.py:217",
+      "py:click:src/click/_compat.py:540",
+      "py:attrs:src/attr/_make.py:231",
+      "py:click:src/click/_termui_impl.py:518",
+      "py:attrs:src/attr/_make.py:2451",
+      "py:click:src/click/_termui_impl.py:867",
+      "py:attrs:src/attr/_make.py:295",
+      "py:click:src/click/core.py:104",
+      "py:attrs:src/attr/_make.py:313",
+      "py:click:src/click/core.py:109",
+      "py:attrs:src/attr/_make.py:320",
+      "py:click:src/click/core.py:150",
+      "py:attrs:src/attr/_make.py:353",
+      "py:click:src/click/core.py:173",
+      "py:attrs:src/attr/converters.py:123",
+      "py:click:src/click/core.py:2602",
+      "py:attrs:src/attr/filters.py:10",
+      "py:click:src/click/core.py:65"
+    ],
+    "rust": [
+      "rs:http:src/header/map.rs:3871",
+      "rs:regex:regex-automata/src/dfa/sparse.rs:2584",
+      "rs:bytes:src/buf/buf_impl.rs:88",
+      "rs:http:src/header/value.rs:551",
+      "rs:regex:regex-automata/src/nfa/thompson/backtrack.rs:1881",
+      "rs:bytes:src/lib.rs:116",
+      "rs:http:util/src/main.rs:1018",
+      "rs:regex:regex-automata/src/util/utf8.rs:101",
+      "rs:bytes:src/lib.rs:125",
+      "rs:http:util/src/main.rs:998",
+      "rs:regex:regex-lite/src/hir/parse.rs:1385",
+      "rs:bytes:tests/test_bytes_odd_alloc.rs:51",
+      "rs:regex:regex-syntax/src/ast/parse.rs:111"
+    ]
+  },
+  "llm_calls": 0,
+  "spend": {
+    "daily_usd": 0.0,
+    "monthly_usd": 0.0
+  },
+  "slices": {
+    "python": {
+      "counts": {
+        "s1_semantic": 38,
+        "s4_near_miss": 80,
+        "s5_boilerplate": 40
+      },
+      "sha256": "92dd7816fb9257531ad2b2520171cb33316edf1f3f17a2daff845a6e2ea732ca",
+      "auc_abs_diff": 0.5083,
+      "auc_min_max": 0.4958
+    },
+    "rust": {
+      "counts": {
+        "s1_semantic": 10,
+        "s4_near_miss": 30,
+        "s5_boilerplate": 10
+      },
+      "sha256": "1e8e579806fbdc85971be8fe54a9f4c46a86f915c18cfbdc129e994b5369666f",
+      "auc_abs_diff": 0.5,
+      "auc_min_max": 0.5
+    }
+  }
+}

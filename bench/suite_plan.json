@@ -1,0 +1,19 @@
+{
+  "_comment": "Frozen-suite composition for bench/datasets. Pinned here so a rebuild cannot silently change the evaluation set: Python 100 S1 (20 natural + 80 cross-family rewrites), 80 S4, 39 S5; Rust 60 S1 (11 natural + rewrites), 20 S4, 13 S5.",
+  "python": {
+    "s1": 100,
+    "natural": 20,
+    "fams": {"anthropic": 27, "google": 27, "openai": 26},
+    "s4_mutants": 40,
+    "s4_controls": 40,
+    "s5": 20
+  },
+  "rust": {
+    "s1": 60,
+    "natural": 11,
+    "fams": {"anthropic": 17, "google": 16, "openai": 16},
+    "s4_mutants": 10,
+    "s4_controls": 10,
+    "s5": 10
+  }
+}

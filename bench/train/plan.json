@@ -1,0 +1,9 @@
+{
+  "python": {
+    "s1": 200,
+    "natural": 100,
+    "s4_mutants": 200,
+    "s4_controls": 200,
+    "s5": 100
+  }
+}

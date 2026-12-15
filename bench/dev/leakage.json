@@ -1,0 +1,46 @@
+{
+  "languages": {
+    "python": {
+      "candidate_pairs": 258,
+      "frozen_pairs": 319,
+      "candidate_repos": [
+        "pallets/click",
+        "pallets/itsdangerous",
+        "python-attrs/attrs"
+      ],
+      "frozen_repos": [
+        "psf/requests",
+        "python-attrs/cattrs"
+      ],
+      "repo_collisions": [],
+      "raw_hash_collisions": 0,
+      "normalized_hash_collisions": 0
+    },
+    "rust": {
+      "candidate_pairs": 264,
+      "frozen_pairs": 89,
+      "candidate_repos": [
+        "BurntSushi/memchr",
+        "hyperium/http",
+        "rust-lang/hashbrown",
+        "rust-lang/log",
+        "rust-lang/regex",
+        "serde-rs/serde",
+        "tokio-rs/bytes",
+        "tokio-rs/tracing"
+      ],
+      "frozen_repos": [
+        "BurntSushi/ripgrep",
+        "clap-rs/clap"
+      ],
+      "repo_collisions": [],
+      "raw_hash_collisions": 0,
+      "normalized_hash_collisions": 0
+    }
+  },
+  "repo_collisions": 0,
+  "raw_hash_collisions": 0,
+  "normalized_hash_collisions": 0,
+  "details": [],
+  "clean": true
+}
