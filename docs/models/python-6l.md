@@ -26,10 +26,10 @@ Trained on Python pairs only (`engram` language-registry architecture). For Rust
 | Hub Repository | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) |
 | Architecture | ModernBERT bi-encoder, 6 layers (`6l`, BI-selected `[0, 1, 3, 6, 8, 9]` from `ettin-encoder-32m` 10L), 384 hidden, 6 heads, mean pooling |
 | Precision | Per-row INT8 (`.q8` + `.scale`), lazy on-device `TokEmbeddings::Int8` |
-| Disk | `27.93 MB` (directory sum) |
+| Disk | `27.2 MB` (`v3`; `v2` was `27.93 MB`) |
 | Vocabulary | `50,368` (byte-level BPE) |
-| Training | 10L teacher fine-tune -> BI-6L -> 1,200-step rank self-KD + AST alpha-rename dual-view invariance |
-| Default Serving Window | `max_len = 512`, calibrated threshold `0.7265` |
+| Training | 10L teacher fine-tune -> BI-6L (`26.9M` params) -> rank self-KD + AST alpha-rename dual-view invariance |
+| Default Serving Window | `max_len = 512`, calibrated threshold `0.5702` (`v3`; `v2` was `0.7265`) |
 
 ## Shipped Runtime Benchmark (`P1`, Apple M3 Metal, Batch 1)
 
@@ -51,10 +51,13 @@ Zero-leakage suite on `cattrs` + `requests` (`319` pairs: `200` `S1`, `80` `S4`,
 | shipped `t=0.52` | `S5_boilerplate` | 39 | `0.667` | `0.891` | `0.514` | `0.947` | `4.5 / 6.4 ms` | `15.9 / 23.4 ms` |
 | calibrated `t=0.754` (dev) | `S1_semantic` | 200 | `0.720` | `0.728` | `0.675` | `0.770` | `6.4 / 20.8 ms` | — |
 | calibrated `t=0.754` (dev) | `S5_boilerplate` | 39 | `0.783` | `0.891` | `0.667` | `0.947` | `4.6 / 6.4 ms` | — |
-| **`python-6l` v2 (`t=0.7265`, shipped)** | `S1_semantic` | 200 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`10.0 / 33.4 ms`** | `23.4 / 66.4 ms` |
-| **`python-6l` v2 (`t=0.7265`, shipped)** | `S5_boilerplate` | 39 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`6.3 / 7.9 ms`** | `18.3 / 25.4 ms` |
+| **`python-6l` v3 (`t=0.5702`, shipped)** | `S1_semantic` | 200 | **`0.995`** | **`1.000`** | **`1.000`** | `0.990` | **`2.4 / 13.4 ms`** | **`2.15 / 12.3 ms`** |
+| **`python-6l` v3 (`t=0.5702`, shipped)** | `S5_boilerplate` | 39 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`0.0 / 4.6 ms`** | **`0.0 / 4.4 ms`** |
+| **`python-6l` v3 + AST veto** | `S4_near_miss` | 80 | **`1.000`** | `0.465` | **`1.000`** | **`1.000`** | **`4.8 / 18.8 ms`** | — |
+| `python-6l` v2 (`t=0.7265`) | `S1_semantic` | 200 | `1.000` | `1.000` | `1.000` | `1.000` | `3.25 / 27.2 ms` (`10.0 / 33.4 ms` pre-cache) | `23.4 / 66.4 ms` |
+| `python-6l` v2 (`t=0.7265`) | `S5_boilerplate` | 39 | `1.000` | `1.000` | `1.000` | `1.000` | `0.0 / 8.0 ms` (`6.3 / 7.9 ms` pre-cache) | `18.3 / 25.4 ms` |
 | shipped v1 `t=0.52` + AST veto | `S4_near_miss` | 80 | `0.987` | `0.599` | `1.000` | `0.975` | `8.9 / 24.0 ms` | — |
-| **`python-6l` v2 + AST veto** | `S4_near_miss` | 80 | **`1.000`** | `0.551` | **`1.000`** | **`1.000`** | **`8.0 / 20.4 ms`** | — |
+| `python-6l` v2 + AST veto | `S4_near_miss` | 80 | `1.000` | `0.535` | `1.000` | `1.000` | `7.7 / 32.3 ms` | — |
 
 `python-6l` v2 lifts `S1` F1 by **`+37.50 pp`** (`95% CI [+29.49, +47.37]`, `p_holm = 0.0`) and `S5` F1 by **`+33.33 pp`** (`p_holm = 8e-06`) over `v1` (`t=0.52`), at `124.8 MB` Peak RSS and `27.93 MB` disk, while serving raw code with zero header schema coupling.
 
@@ -87,13 +90,13 @@ Pooled 5-fold cross-fit over dev+test (`200` positives) puts `engram/python-6l` 
 | `encoder/config.json` | ModernBERT config (`6` layers, `384` hidden, `50,368` vocab) |
 | `tokenizer/tokenizer.json` | Byte-level BPE tokenizer |
 | `lazy.json` | Runtime manifest (`checkpoint`, `weight_prefix`, `pooling: "mean"`) |
-| `recipe.json` | Calibrated decision threshold (`0.7265`) |
+| `recipe.json` | Calibrated decision threshold (`0.5702` for `v3`) |
 
 ## Loading
 
 ```sh
 hf download DMoreQ/engram-judge-python --local-dir ~/.engram/judge/models/python-6l
 # ~/.engram/judge/models/index.json:
-# {"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l","threshold":0.7265,"max_len":512}}}
+# {"schema":1,"default":"python","languages":{"python":{"dir":"python-6l","checkpoint":"engram/python-6l-v3","threshold":0.5702,"max_len":512}}}
 eg-judge device-info --language python
 ```

@@ -26,11 +26,11 @@ Distilled from `engram/rust-10l` (`jhu-clsp/ettin-encoder-32m` MIT init, `6,176`
 | Hub Repository | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) |
 | Architecture | ModernBERT bi-encoder, 6 layers (`[full, sliding, full, sliding, sliding, full]`), 384 hidden, 6 heads, mean pooling |
 | Precision | Per-row INT8 (`.q8` + `.scale`), lazy on-device `TokEmbeddings::Int8` |
-| Disk | `27.93 MB` (directory sum) |
+| Disk | `27.2 MB` (`v3`; `v2` was `27.93 MB`) |
 | Vocabulary | `50,368` |
 | Teacher | `engram/rust-10l` (10L, MIT, `800` steps, `max_len = 1024`) |
 | Training | Rank self-distillation, `1,200` steps, `max_len = 1024` |
-| Default Serving Window | `max_len = 2048`, calibrated threshold `0.538` |
+| Default Serving Window | `max_len = 2048`, calibrated threshold `0.666` (`v3`; `v2` was `0.538`) |
 
 ## Shipped Runtime Benchmark (`P1`, Apple M3 Metal, Batch 1)
 
@@ -48,7 +48,10 @@ Zero-leakage suite on `clap` + `ripgrep` (`89` pairs: `60` `S1`, `16` `S4`, `13`
 
 | Arm | Slice | n | F1 | AUC | Precision | Recall | p50 / p95 Metal | p50 / p95 CPU | Peak RSS (Metal / CPU) | Disk |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v2` (`t=0.538`, Metal) | `S1_semantic` | 60 | `0.966` | `1.000` | `1.000` | `0.933` | `5.35 / 11.61 ms` | `22.45 / 50.62 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
+| **`v3` (`t=0.666`, Metal, shipped)** | `S1_semantic` | 60 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`0.90 / 6.63 ms`** | **`0.90 / 6.84 ms`** | `not measured` | `27.2 MB` |
+| **`v3` (`t=0.666`, Metal, shipped)** | `S5_boilerplate` | 13 | **`1.000`** | **`1.000`** | **`1.000`** | **`1.000`** | **`0.00 / 0.88 ms`** | **`0.00 / 0.88 ms`** | `not measured` | `27.2 MB` |
+| **`v3` (`t=0.666`, Hybrid, shipped)** | `S4_near_miss` | 16 | **`1.000`** | `0.100` | **`1.000`** | **`1.000`** | **`2.70 / 7.05 ms`** | — | `not measured` | `27.2 MB` |
+| `v2` (`t=0.538`, Metal) | `S1_semantic` | 60 | `0.966` | `1.000` | `1.000` | `0.933` | `1.10 / 12.35 ms` (`5.35 / 11.61 ms` pre-cache) | `22.45 / 50.62 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
 | `v2` (`t=0.538`, Metal) | `S5_boilerplate` | 13 | `1.000` | `1.000` | `1.000` | `1.000` | `5.00 / 6.38 ms` | `22.20 / 32.68 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
 | `v2` (`t=0.538`, Hybrid) | `S4_near_miss` | 16 | `1.000` | `0.100` | `1.000` | `1.000` | `6.55 / 11.25 ms` | — | `118.8 MB` | `27.93 MB` |
 | `v1` (`t=0.53`, Hybrid) | `S1_semantic` | 60 | `0.790` | `0.991` | `0.652` | `1.000` | `5.15 / 11.73 ms` | — | `not measured` | `55.86 MB` |
@@ -75,13 +78,13 @@ Historical v1 (`R2-v3`, `KD-6L-BI`) slice measurements:
 | `encoder/config.json` | ModernBERT config (`6` layers, explicit `layer_types`, `384` hidden, `50,368` vocab) |
 | `tokenizer/tokenizer.json` | Byte-level BPE tokenizer (no baked-in `truncation` block) |
 | `lazy.json` | Runtime manifest (`checkpoint`, `weight_prefix`, `pooling: "mean"`) |
-| `recipe.json` | Calibrated decision threshold (`0.538`) |
+| `recipe.json` | Calibrated decision threshold (`0.666` for `v3`) |
 
 ## Loading
 
 ```sh
 hf download DMoreQ/engram-judge-rust --local-dir ~/.engram/judge/models/rust-6l
 # ~/.engram/judge/models/index.json:
-# {"schema":1,"default":"python","languages":{"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l","threshold":0.538,"max_len":2048}}}
+# {"schema":1,"default":"python","languages":{"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l-v3","threshold":0.666,"max_len":2048}}}
 eg-judge device-info --language rust
 ```

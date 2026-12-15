@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" role="img" aria-label="Pareto frontier: S1 Semantic F1 vs p50 Latency (log scale)">
+  <title>engram-judge v3 Pareto Frontier: S1 Semantic F1 vs p50 Latency</title>
+  <defs>
+    <pattern id="dot-grid-pareto" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.15" fill="#CBD5E1" opacity="0.45"/>
+    </pattern>
+    <clipPath id="card-clip-pareto">
+      <rect x="16" y="16" width="1168" height="408" rx="14"/>
+    </clipPath>
+  </defs>
+
+  <!-- Porcelain card -->
+  <rect x="1" y="1" width="1198" height="438" rx="20" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+  <rect x="16" y="16" width="1168" height="408" fill="url(#dot-grid-pareto)" clip-path="url(#card-clip-pareto)"/>
+
+  <!-- Header -->
+  <text x="52" y="52" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="20" font-weight="700" fill="#111827">S1 Semantic F1 vs. p50 Latency (Log Scale)</text>
+  <text x="52" y="73" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="13" fill="#64748B">Track A (Apple M3 Metal vs. Kaggle API LLMs)  ·  Top-left = faster &amp; more accurate</text>
+
+  <!-- Legend -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="500" fill="#334155">
+    <circle cx="760" cy="48" r="6" fill="#F59E0B"/>
+    <text x="772" y="52">eg-judge v3 (Local, $0)</text>
+    <circle cx="928" cy="48" r="5" fill="#64748B"/>
+    <text x="940" y="52">eg-judge v2 ($0)</text>
+    <circle cx="1055" cy="48" r="5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+    <text x="1067" y="52">API LLM ($/1k)</text>
+  </g>
+
+  <!-- Plot gridlines -->
+  <g stroke="#E2E8F0" stroke-width="1">
+    <!-- Horizontal F1 grid -->
+    <line x1="100" y1="101.5" x2="1130" y2="101.5"/>
+    <line x1="100" y1="189.0" x2="1130" y2="189.0"/>
+    <line x1="100" y1="276.5" x2="1130" y2="276.5"/>
+    <line x1="100" y1="364.0" x2="1130" y2="364.0"/>
+    <!-- Vertical log-ms grid -->
+    <line x1="177.5" y1="90" x2="177.5" y2="364" stroke-dasharray="3 4"/>
+    <line x1="435.0" y1="90" x2="435.0" y2="364" stroke-dasharray="3 4"/>
+    <line x1="692.5" y1="90" x2="692.5" y2="364" stroke-dasharray="3 4"/>
+    <line x1="950.0" y1="90" x2="950.0" y2="364" stroke-dasharray="3 4"/>
+  </g>
+
+  <!-- Highlight optimal local zone -->
+  <rect x="130" y="88" width="320" height="90" rx="12" fill="#FEF3C7" opacity="0.35" stroke="#F59E0B" stroke-width="1" stroke-dasharray="4 4"/>
+  <text x="290" y="168" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#B45309">Local Pareto Zone (&lt;10 ms, $0.00)</text>
+
+  <!-- Speedup callout arrow -->
+  <line x1="462" y1="114" x2="914" y2="114" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect x="612" y="101" width="156" height="24" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="690" y="117" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="600" fill="#475569">~350-900x faster</text>
+
+  <!-- Pareto frontier line -->
+  <polyline points="165.7,101.5 165.7,88" fill="none" stroke="#F59E0B" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.7"/>
+  <line x1="100" y1="101.5" x2="165.7" y2="101.5" stroke="#F59E0B" stroke-width="1.8" stroke-dasharray="4 3" opacity="0.7"/>
+
+  <!-- Y-axis labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#64748B" text-anchor="end">
+    <text x="90" y="105.5">1.00</text>
+    <text x="90" y="193.0">0.95</text>
+    <text x="90" y="280.5">0.90</text>
+    <text x="90" y="368.0">0.85</text>
+  </g>
+  <text x="36" y="227" transform="rotate(-90 36 227)" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#475569">S1 Semantic F1 (higher is better)</text>
+
+  <!-- X-axis labels -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#64748B" text-anchor="middle">
+    <text x="177.5" y="384">1 ms</text>
+    <text x="435.0" y="384">10 ms</text>
+    <text x="692.5" y="384">100 ms</text>
+    <text x="950.0" y="384">1,000 ms</text>
+  </g>
+  <text x="615" y="409" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="12.5" font-weight="600" fill="#475569">p50 Inference Latency per Pair (log scale, lower is better)</text>
+
+  <!-- Data points: v2 -->
+  <circle cx="188.2" cy="161.0" r="5" fill="#64748B"/>
+  <text x="197" y="157" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">v2 Rust (1.1ms, 0.966)</text>
+
+  <circle cx="309.3" cy="101.5" r="5" fill="#64748B"/>
+  <text x="317" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">v2 Py (3.25ms, 1.000)</text>
+
+  <!-- Data points: v3 -->
+  <circle cx="165.7" cy="101.5" r="7.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="177" y="121" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#B45309">v3 Rust (0.9ms, 1.000)</text>
+
+  <circle cx="275.4" cy="110.3" r="7.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="2"/>
+  <text x="285" y="132" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="700" fill="#B45309">v3 Py (2.4ms, 0.995)</text>
+
+  <circle cx="419.4" cy="110.3" r="6.5" fill="#F59E0B" stroke="#FFFFFF" stroke-width="1.8"/>
+  <text x="412" y="132" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" fill="#B45309">v3 TS (8.7ms, 0.995)</text>
+
+  <!-- Data points: API LLMs -->
+  <circle cx="930.5" cy="101.5" r="5.5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+  <text x="922" y="96" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">gemini-3-flash (855ms, $0.13)</text>
+
+  <circle cx="938.5" cy="131.3" r="5.5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+  <text x="928" y="146" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">claude-sonnet-5 (906ms, $0.45)</text>
+
+  <circle cx="955.0" cy="119.0" r="5.5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+  <text x="965" y="123" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">gpt-5.4-nano (1.06s, $0.06)</text>
+
+  <circle cx="1049.3" cy="239.8" r="5.5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+  <text x="1040" y="244" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">granite-4.0-h Rs (2.43s, 0.921)</text>
+
+  <circle cx="1072.5" cy="322.0" r="5.5" fill="#94A3B8" stroke="#475569" stroke-width="1.2"/>
+  <text x="1062" y="326" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="11" fill="#475569">granite-4.0-h Py (2.99s, 0.874)</text>
+</svg>

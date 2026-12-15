@@ -8,6 +8,10 @@ Offline semantic judge for `engram`'s gray-zone code similarity and embedding ta
 
 ## Benchmark Results (`v3` INT8 vs `v2` vs Kaggle LLMs)
 
+<p align="center">
+  <img src="assets/benchmark-pareto.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+</p>
+
 Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` pairs: `319` Python, `89` Rust) and a `200`-pair TypeScript holdout. `P1 = cosine * syntax_factor`; `Hybrid = P1 + deterministic single-site veto`.
 
 | Arm | Lang | `S1` Semantic F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Disk | Cost / 1k |
@@ -49,5 +53,5 @@ eg-judge similarity --language rust \
 - **`v3` INT8 Benchmark Report**: [docs/reports/2026-12-16_v3-benchmark-report.md](docs/reports/2026-12-16_v3-benchmark-report.md)
 - **Head-to-Head Kaggle LLM Report**: [docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md](docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md)
 - **Model Engineering Playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
-- **Model Cards**: [Python 6L](docs/models/python-6l.md) | [Rust 6L](docs/models/rust-6l.md)
-- **Offline Evaluation Suite**: [bench/README.md](bench/README.md)
+- **Model Cards**: [Python 6L](docs/models/python-6l.md) | [Rust 6L](docs/models/rust-6l.md) | [TypeScript 6L](docs/models/typescript-6l.md)
+- **Changelog & Offline Evaluation Suite**: [CHANGELOG.md](CHANGELOG.md) | [bench/README.md](bench/README.md)
