@@ -1,14 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="engram-judge icon">
   <title>engram-judge</title>
-  <!-- Symmetrical split-hexagon comparator mark -->
-  <g transform="translate(8, 8)">
-    <path d="M 21.4 5.5 L 6.68 14 L 6.68 34 L 21.4 42.5 Z"
-          fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M 26.6 5.5 L 41.32 14 L 41.32 34 L 26.6 42.5 Z"
-          fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-    <polyline points="16.5,18 11.8,24 16.5,30"
-              fill="none" stroke="#F59E0B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
-    <polyline points="31.5,18 36.2,24 31.5,30"
-              fill="none" stroke="#F59E0B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Square mark variant: split-hexagon comparator, no wordmark.
+       Rune/OpenCode project icons render in a 32px square avatar, so a
+       standalone mark is required; assets/logo.svg stays the wordmark. -->
+  <g transform="translate(32 32) scale(1.2) translate(-32 -32)">
+    <g transform="translate(8, 8)">
+      <path d="M 21.4 5.5 L 6.68 14 L 6.68 34 L 21.4 42.5 Z"
+            fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 26.6 5.5 L 41.32 14 L 41.32 34 L 26.6 42.5 Z"
+            fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="16.5,18 11.8,24 16.5,30"
+                fill="none" stroke="#F59E0B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="31.5,18 36.2,24 31.5,30"
+                fill="none" stroke="#F59E0B" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
   </g>
 </svg>
