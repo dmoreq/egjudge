@@ -17,7 +17,7 @@ model-index:
 
 Offline-first 6-layer ModernBERT bi-encoder for Rust duplicate detection and semantic embedding. Runs locally through [`engram-judge`](https://github.com/dmoreq/engram-judge) with zero network access, zero Python at runtime, and zero background daemons.
 
-Distilled from `engram/rust-10l` (v2 `Opt-1`, `jhu-clsp/ettin-encoder-32m` MIT init, `6,176` train pairs: `3,500` offline Rust `alpha_rename` + callee-aware hard negatives and `474` LLM rewrites) onto a Block-Influence-selected 6-layer body (`[0, 1, 3, 6, 8, 9]`), then quantised to per-row INT8 (`scripts/quantize.py`).
+Distilled from `engram/rust-10l` (`jhu-clsp/ettin-encoder-32m` MIT init, `6,176` train pairs: `3,500` offline Rust `alpha_rename` + callee-aware hard negatives and `474` LLM rewrites) onto a Block-Influence-selected 6-layer (`6l`) body (`[0, 1, 3, 6, 8, 9]`), then quantised to per-row INT8 (`scripts/quantize.py`).
 
 ## Model Details
 
@@ -29,7 +29,7 @@ Distilled from `engram/rust-10l` (v2 `Opt-1`, `jhu-clsp/ettin-encoder-32m` MIT i
 | Disk | `27.93 MB` (directory sum) |
 | Vocabulary | `50,368` |
 | Teacher | `engram/rust-10l` (10L, MIT, `800` steps, `max_len = 1024`) |
-| Training | Rank self-distillation (`Opt-1`), `1,200` steps, `max_len = 1024` |
+| Training | Rank self-distillation, `1,200` steps, `max_len = 1024` |
 | Default Serving Window | `max_len = 2048`, calibrated threshold `0.538` |
 
 ## Shipped Runtime Benchmark (`P1`, Apple M3 Metal, Batch 1)
@@ -48,9 +48,9 @@ Zero-leakage suite on `clap` + `ripgrep` (`89` pairs: `60` `S1`, `16` `S4`, `13`
 
 | Arm | Slice | n | F1 | AUC | Precision | Recall | p50 / p95 Metal | p50 / p95 CPU | Peak RSS (Metal / CPU) | Disk |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `v2 Opt-1` (`t=0.538`, Metal) | `S1_semantic` | 60 | `0.966` | `1.000` | `1.000` | `0.933` | `5.35 / 11.61 ms` | `22.45 / 50.62 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
-| `v2 Opt-1` (`t=0.538`, Metal) | `S5_boilerplate` | 13 | `1.000` | `1.000` | `1.000` | `1.000` | `5.00 / 6.38 ms` | `22.20 / 32.68 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
-| `v2 Opt-1` (`t=0.538`, Hybrid) | `S4_near_miss` | 16 | `1.000` | `0.100` | `1.000` | `1.000` | `6.55 / 11.25 ms` | — | `118.8 MB` | `27.93 MB` |
+| `v2` (`t=0.538`, Metal) | `S1_semantic` | 60 | `0.966` | `1.000` | `1.000` | `0.933` | `5.35 / 11.61 ms` | `22.45 / 50.62 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
+| `v2` (`t=0.538`, Metal) | `S5_boilerplate` | 13 | `1.000` | `1.000` | `1.000` | `1.000` | `5.00 / 6.38 ms` | `22.20 / 32.68 ms` | `118.8 / 129.2 MB` | `27.93 MB` |
+| `v2` (`t=0.538`, Hybrid) | `S4_near_miss` | 16 | `1.000` | `0.100` | `1.000` | `1.000` | `6.55 / 11.25 ms` | — | `118.8 MB` | `27.93 MB` |
 | `v1` (`t=0.53`, Hybrid) | `S1_semantic` | 60 | `0.790` | `0.991` | `0.652` | `1.000` | `5.15 / 11.73 ms` | — | `not measured` | `55.86 MB` |
 | `v1` (`t=0.6605`, Hybrid) | `S1_semantic` | 60 | `0.967` | `0.991` | `0.967` | `0.967` | `5.15 / 12.00 ms` | — | `not measured` | `55.86 MB` |
 

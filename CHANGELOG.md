@@ -6,9 +6,9 @@ All notable changes to `engram-judge` are documented here. Format follows
 ## [1.1.6] - 2026-12-15
 
 ### Added
-- `engram/python-6l` v2 (`Opt-2`, `py-v2-ast-dualview-512`): 10L `ettin-encoder-32m` teacher -> Block-Influence 6L (`[0, 1, 3, 6, 8, 9]`) -> 1,200-step rank self-distillation with AST alpha-rename dual-view invariance (`27.93 MB` INT8, `124.8 MB` Peak RSS, `t=0.7265`), reaching `1.000` F1 / `1.000` AUC on `bench/` Python `S1` (`n=200`) and `S5` (`n=39`).
-- `engram/rust-6l` v2 (`Opt-1`, `rust-opt1`): 10L `ettin-encoder-32m` teacher -> Block-Influence 6L (`[0, 1, 3, 6, 8, 9]`) -> 1,200-step rank self-distillation at `max_len = 1024` (`6,176` train pairs: `3,500` offline Rust `alpha_rename` + callee-aware hard negatives and `474` LLM rewrites; `27.93 MB` INT8, `118.8 MB` Metal Peak RSS, `t=0.538`), reaching `0.966` F1 / `1.000` AUC on `bench/` Rust `S1` (`n=60`), `1.000` F1 / `1.000` AUC on `S5` (`n=13`), and `1.000` MCC on `S4` Hybrid (`n=16`).
-- Multi-provider parallel rewrite pipeline (`scripts/generate_rewrites.py`), `2x T4` parallel ablation notebooks (`notebooks/python_v2_ablation.ipynb`, `notebooks/rust_v2_ablation.ipynb`), PyTorch-vs-Rust parity gate (`scripts/verify_parity.py`), expanded Rust Dev calibration (`264` pairs), and `408`-pair deterministic `bench/` suite (`2026-12-14b`, `bench/rewrites.lock.jsonl`).
+- `engram/python-6l` v2: 10L `ettin-encoder-32m` teacher -> Block-Influence 6L (`[0, 1, 3, 6, 8, 9]`) -> 1,200-step rank self-distillation with AST alpha-rename dual-view invariance (`27.93 MB` INT8, `124.8 MB` Peak RSS, `t=0.7265`), reaching `1.000` F1 / `1.000` AUC on `bench/` Python `S1` (`n=200`) and `S5` (`n=39`).
+- `engram/rust-6l` v2: 10L `ettin-encoder-32m` teacher -> Block-Influence 6L (`[0, 1, 3, 6, 8, 9]`) -> 1,200-step rank self-distillation at `max_len = 1024` (`6,176` train pairs: `3,500` offline Rust `alpha_rename` + callee-aware hard negatives and `474` LLM rewrites; `27.93 MB` INT8, `118.8 MB` Metal Peak RSS, `t=0.538`), reaching `0.966` F1 / `1.000` AUC on `bench/` Rust `S1` (`n=60`), `1.000` F1 / `1.000` AUC on `S5` (`n=13`), and `1.000` MCC on `S4` Hybrid (`n=16`).
+- Multi-provider parallel rewrite pipeline (`scripts/generate_rewrites.py`), training notebooks (`notebooks/`), PyTorch-vs-Rust parity gate (`scripts/verify_parity.py`), expanded Rust Dev calibration (`264` pairs), and `408`-pair deterministic `bench/` suite (`2026-12-14b`, `bench/rewrites.lock.jsonl`).
 
 ## [1.1.5] - 2026-12-14
 
