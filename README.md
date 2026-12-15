@@ -9,10 +9,25 @@ Offline semantic judge for `engram`'s gray-zone code similarity and embedding ta
 ## Benchmark Results (`v3` INT8 vs `v2` vs Kaggle LLMs)
 
 <p align="center">
-  <img src="assets/benchmark-pareto.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/bench-pareto-dark.svg" />
+    <img src="assets/bench-pareto-light.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  </picture>
 </p>
 
 Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` pairs: `319` Python, `89` Rust) and a `200`-pair TypeScript holdout. `P1 = cosine * syntax_factor`; `Hybrid = P1 + deterministic single-site veto`.
+
+| Arm | Lang | `S1` F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Cost / 1k |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `Hybrid` **v3** (Metal + veto) | Python | `0.995` (`1.000`) | **`1.000`** | **`1.000`** | **`2.4–4.8 ms`** | **`$0.00`** |
+| `Hybrid` **v3** (Metal + veto) | Rust | **`1.000`** (`1.000`) | **`1.000`** | **`1.000`** | **`0.9–2.7 ms`** | **`$0.00`** |
+| `google/gemini-3-flash-preview` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `855 / 828 ms` | `$0.13` |
+| `anthropic/claude-sonnet-5` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `906 / 899 ms` | `$0.45` |
+
+- **Key takeaway**: `Hybrid v3` matches frontier LLMs (`0.995–1.000` F1) at **`~350–900×` lower latency** (`0.9–4.8 ms`) and **`$0.00`**, using `27.2 MB` per-row INT8 checkpoints.
+
+<details>
+<summary>Full 10-arm benchmark matrix (Track A + TypeScript holdout)</summary>
 
 | Arm | Lang | `S1` Semantic F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Disk | Cost / 1k |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,7 +42,7 @@ Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` 
 | `google/gemini-3-flash-preview` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `855 / 828 ms` | API | `$0.13` |
 | `openai/gpt-5.4-nano` | Py / Rs | `0.990` / `0.983` | `0.963` / `0.923` | `1.000` / `1.000` | `1,063 / 946 ms` | API | `$0.06` |
 
-- **Key takeaway**: `Hybrid v3` matches frontier LLMs (`0.995–1.000` F1) at **`~350–900×` lower latency** (`0.9–4.8 ms`) and **`$0.00`**, using `27.2 MB` per-row INT8 checkpoints.
+</details>
 
 ---
 
