@@ -182,8 +182,16 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         let texts = batch::read_stdin_texts()?;
         let mut encoder = cfg.load_encoder(None)?;
         let multi = texts.len() > 1;
-        for (index, value) in texts.iter().enumerate() {
-            let verdict = encoder.embed_verdict(value, multi.then_some(index))?;
+        let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
+        let embeddings = encoder.embed_batch(&refs)?;
+        for (index, embedding) in embeddings.into_iter().enumerate() {
+            let verdict = crate::bi_encoder::EmbedVerdict {
+                dim: embedding.len(),
+                device: encoder.device_name(),
+                checkpoint: encoder.checkpoint().to_string(),
+                embedding,
+                index: multi.then_some(index),
+            };
             print_verdict(cfg, &verdict)?;
         }
         return Ok(());

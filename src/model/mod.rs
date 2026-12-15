@@ -1,6 +1,7 @@
 //! Checkpoint loader and the single forward pass `eg-judge` needs.
 
 pub mod attention;
+pub mod batch;
 pub mod encoder;
 pub mod norm;
 mod rope;
@@ -85,9 +86,9 @@ fn dequant_u8_rows(rows: &Tensor, scale: &Tensor) -> CResult<Tensor> {
 }
 
 pub struct EncoderModel {
-    encoder: Encoder,
+    pub(super) encoder: Encoder,
     config: ModelConfig,
-    device: Device,
+    pub(super) device: Device,
     device_name: &'static str,
 }
 
@@ -152,6 +153,11 @@ impl EncoderModel {
         };
         let pooled = pooled.to_dtype(DType::F32)?.to_vec1::<f32>()?;
         l2_normalize(&pooled)
+    }
+
+    /// Batched, deduplicated embedding path for `embed --stdin` and `serve`.
+    pub fn embed_batch(&mut self, sequences: Vec<Vec<u32>>) -> Result<Vec<Vec<f32>>> {
+        batch::embed_unique_sequences(self, sequences)
     }
 }
 

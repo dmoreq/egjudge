@@ -5,6 +5,7 @@ pub mod bi_encoder;
 pub mod cli;
 pub mod config;
 pub mod device;
+pub mod embed_cache;
 pub mod error;
 pub mod languages;
 pub mod model;
