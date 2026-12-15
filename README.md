@@ -67,6 +67,8 @@ Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` 
 
 ## Quick Start
 
+**Requirements**: Rust `1.90+`, Apple Silicon Metal (or CPU), and local checkpoints under `~/.engram/judge/models` (`$EG_ENGRAM_MODELS`).
+
 ```sh
 cargo install --path . --locked
 eg-judge languages
@@ -89,3 +91,10 @@ eg-judge similarity --language rust \
 - **Model Engineering Playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
 - **Model Cards**: [Python 6L](docs/models/python-6l.md) | [Rust 6L](docs/models/rust-6l.md) | [TypeScript 6L](docs/models/typescript-6l.md)
 - **Changelog & Offline Evaluation Suite**: [CHANGELOG.md](CHANGELOG.md) | [bench/README.md](bench/README.md)
+
+---
+
+## Contributing & License
+
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines and [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+- Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).

@@ -11,7 +11,10 @@
 ## 1. Track A Head-to-Head (`bench/` rev `2026-12-14b`)
 
 <p align="center">
-  <img src="../../assets/benchmark-pareto.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/bench-pareto-dark.svg" />
+    <img src="../../assets/bench-pareto-light.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  </picture>
 </p>
 
 ### 1.1 Protocol `P1` (`cosine * syntax_factor`, no veto)
