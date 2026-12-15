@@ -10,7 +10,7 @@
 
 ## TL;DR
 
-`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer per-row INT8 bi-encoders (`engram/python-6l` v2 `Opt-2`: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2 `Opt-1`: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`).
+`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer (`6l`) per-row INT8 bi-encoders (`engram/python-6l` v2: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`).
 
 Three engineering levers drove the outcome: isolating training per language, fixing length-confounded evaluation plus context-window truncation (`+0.2939` Rust AUC), and pairing batched Metal sliding-window SDPA with lazy on-device INT8 embedding dequantisation.
 
@@ -25,11 +25,11 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 | Checkpoint / Arm | Precision | Python S1 F1 (AUC) | Python S4 AUC | Rust S1-bal AUC (F1) | Rust S4-ctrl AUC | p50 (p95) Metal | Peak RSS | Disk |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `engram/python-6l` | F16 | `0.9423` (`0.9892`) | `0.578` (v1.1.5 suite, `n=80`) | `out of scope` | `out of scope` | `12.4 ms` (`30.5 ms`) | `170.3 MB` | `57.32 MB` |
-| **`engram/python-6l` v2 (`Opt-2`, selected)** | **INT8** | **`1.000` (`1.000`, `bench/`)** | `0.551` (`1.000` Hybrid, `n=80`) | `out of scope` | `out of scope` | **`10.0 ms`** (`33.4 ms`) | **`124.8 MB`** | **`27.93 MB`** |
+| **`engram/python-6l` v2 (shipped)** | **INT8** | **`1.000` (`1.000`, `bench/`)** | `0.551` (`1.000` Hybrid, `n=80`) | `out of scope` | `out of scope` | **`10.0 ms`** (`33.4 ms`) | **`124.8 MB`** | **`27.93 MB`** |
 | `engram/python-6l` (v1) | INT8 | `0.9417` (`0.9893`, `s1_multilang`) | `0.578` (`bench/`, `n=80`) | `out of scope` | `out of scope` | `9.6 ms` (`22.8 ms`) | `125.8 MB` | `30.74 MB` |
 | `rust-10l` (reference) | F16 | `out of scope` | `out of scope` | `0.9421` (`0.8716` @ `0.44`) | `0.9956` | `72.6 ms` (`115.3 ms`) | `187.2 MB` | `65.90 MB` |
 | `engram/rust-6l` (`KD-6L-BI`) | F16 | `out of scope` | `out of scope` | `0.9405` (`0.8841` @ `0.53`) | `0.9983` | `40.5 ms` (`62.3 ms`) | `167.0 MB` | `55.87 MB` |
-| **`engram/rust-6l` v2 (`Opt-1`, shipped)** | **INT8** | `out of scope` | `out of scope` | **`1.000` (`0.966`, `bench/` S1)** | `1.000` (Hybrid S4, `n=16`) | **`5.35 ms`** (`11.61 ms`) | **`118.8 MB`** | **`27.93 MB`** |
+| **`engram/rust-6l` v2 (shipped)** | **INT8** | `out of scope` | `out of scope` | **`1.000` (`0.966`, `bench/` S1)** | `1.000` (Hybrid S4, `n=16`) | **`5.35 ms`** (`11.61 ms`) | **`118.8 MB`** | **`27.93 MB`** |
 | `engram/rust-6l` (v1) | INT8 | `out of scope` | `out of scope` | `0.9414` (`0.8841` @ `0.53`) | `0.9985` | `41.4 ms` (`59.4 ms`) | `124.6 MB` | `29.28 MB` |
 | `A1 KD2-4L-Global` (Wave 2) | F16 | `out of scope` | `out of scope` | `0.9056` (`not measured`) | `1.0000` | `20.9 ms` (`32.9 ms`) | `156.8 MB` | `50.9 MB` |
 | `A2 KD2-Minitron-6L-256H` | F16 | `out of scope` | `out of scope` | `0.9015` (`not measured`) | `1.0000` | `22.0 ms` (`32.6 ms`) | `131.3 MB` | `34.6 MB` |

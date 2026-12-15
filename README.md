@@ -13,8 +13,10 @@ Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize.
 
 | Language | Checkpoint | Hub repository | Disk | `s1` AUC (F1) | p50 (Metal) | Peak RSS | Default `max_len` |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `python` | `engram/python-6l` (`v2`, `Opt-2`) | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) | 27.9 MB | 1.000 (1.000, `bench/`) | 5.9–10.0 ms | 124.8 MB | 512 |
-| `rust` | `engram/rust-6l` (`v2`, `Opt-1`) | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) | 27.9 MB | 1.000 (0.966, `bench/`) | 5.35 ms (S1) | 118.8 MB | 2048 |
+| `python` | `engram/python-6l` (`v2`) | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) | 27.9 MB | 1.000 (1.000, `bench/`) | 5.9–10.0 ms | 124.8 MB | 512 |
+| `rust` | `engram/rust-6l` (`v2`) | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) | 27.9 MB | 1.000 (0.966, `bench/`) | 5.35 ms (S1) | 118.8 MB | 2048 |
+
+**Naming & Context Window**: `-6l` denotes **6 transformer layers** (distilled from a 10-layer teacher via Block Influence), not an experiment or option ID; directory names are configurable in `index.json`. `python-6l` defaults to `max_len = 512`, while `rust-6l` defaults to `max_len = 2048` because Rust snippets have a `766`-token median (`1,245` p90), where `512` truncates `77.3%` of pairs.
 
 `owl-int4` (12 layers, 4 languages) stays on the Hub as a superseded release.
 
@@ -23,7 +25,6 @@ Two 6-layer ModernBERT bi-encoders quantised to per-row INT8 (`scripts/quantize.
 - **Python model report & Hub card**: [docs/models/python-6l.md](docs/models/python-6l.md)
 - **Rust model report & Hub card**: [docs/models/rust-6l.md](docs/models/rust-6l.md)
 - **Consolidated model engineering playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
-- **Python v2 multi-arm ablation (`Opt-0`..`Opt-6`)**: [docs/reports/2026-12-14_python-v2-ablation-comparison.md](docs/reports/2026-12-14_python-v2-ablation-comparison.md)
 
 ## Languages
 
@@ -125,7 +126,7 @@ batch of N items pays the cold start cost one time.
 ## Calibration
 
 Each shipped INT8 checkpoint (`engram/python-6l`, `engram/rust-6l`) has its calibrated decision
-threshold registered in `index.json` (`python`: `0.7265`, `rust`: `0.53`) and `recipe.json`.
+threshold registered in `index.json` (`python`: `0.7265`, `rust`: `0.538`) and `recipe.json`.
 
 `eg-judge` resolves thresholds in order: `--threshold` > `index.json` language threshold >
 `--recipe FILE` > default `0.5`.
@@ -134,8 +135,8 @@ threshold registered in `index.json` (`python`: `0.7265`, `rust`: `0.53`) and `r
 
 | checkpoint | precision | slice | F1 (AUC) | p50 Metal | Peak RSS | Disk |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| `engram/python-6l` (`v2`, `Opt-2`) | INT8 | `bench/` `S1` Python (`n=200`, `t=0.7265`) | 1.000 (1.000) | 10.0 ms (`5.9 ms` Hybrid) | 124.8 MB | 27.9 MB |
-| `engram/rust-6l` | INT8 | `s1_balanced` Rust (`n=252`) | 0.8841 (0.9414) | 41.4 ms | 124.6 MB | 29.3 MB |
+| `engram/python-6l` (`v2`) | INT8 | `bench/` `S1` Python (`n=200`, `t=0.7265`) | 1.000 (1.000) | 10.0 ms (`5.9 ms` Hybrid) | 124.8 MB | 27.9 MB |
+| `engram/rust-6l` (`v2`) | INT8 | `bench/` `S1` Rust (`n=60`, `t=0.538`) | 0.966 (1.000) | 5.35 ms | 118.8 MB | 27.9 MB |
 
 ## Verification
 
