@@ -1,4 +1,6 @@
-# engram-judge
+<p align="center">
+  <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
+</p>
 
 Offline semantic judge for `engram`'s gray-zone code similarity and embedding tasks.
 
