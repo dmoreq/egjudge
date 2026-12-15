@@ -23,7 +23,7 @@ Requirements:
 - Use only the standard library and names already visible to the function. Do not add imports, module-level definitions, comments, or tests.
 - Do not call any function that did not already appear in the original body.
 
-Return one JSON object and nothing else, starting with {{: {{"code": "<complete rewritten function source>"}}
+Return one JSON object and nothing else: {{"code": "<complete rewritten function source>"}}
 
 Function:
 ```{language}

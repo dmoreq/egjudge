@@ -1,0 +1,32 @@
+{
+  "python": {
+    "threshold": 0.5702,
+    "f1_duplicate": 0.9721,
+    "f1_distinct": 0.9718,
+    "balanced_f1": 0.9719,
+    "precision": 0.9667,
+    "recall": 0.9775,
+    "mcc": 0.9439,
+    "tp": 87,
+    "fp": 3,
+    "tn": 86,
+    "fn": 2,
+    "n": 178,
+    "positives": 89
+  },
+  "rust": {
+    "threshold": 0.666,
+    "f1_duplicate": 0.9754,
+    "f1_distinct": 0.9756,
+    "balanced_f1": 0.9755,
+    "precision": 0.9802,
+    "recall": 0.9706,
+    "mcc": 0.951,
+    "tp": 99,
+    "fp": 2,
+    "tn": 100,
+    "fn": 3,
+    "n": 204,
+    "positives": 102
+  }
+}

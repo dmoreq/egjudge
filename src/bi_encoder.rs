@@ -10,6 +10,7 @@ use std::time::Instant;
 use serde::Serialize;
 
 use crate::device::{DeviceChoice, DevicePreference};
+use crate::embed_cache::EmbedCache;
 use crate::error::{Error, Result};
 use crate::model::EncoderModel;
 use crate::tokenizer::PromptTokenizer;
@@ -46,6 +47,7 @@ pub struct SimilarityVerdict {
 pub struct BiEncoder {
     model: EncoderModel,
     tokenizer: PromptTokenizer,
+    cache: EmbedCache,
     threshold: f32,
     max_len: usize,
 }
@@ -87,6 +89,7 @@ impl BiEncoder {
         Ok(Self {
             model,
             tokenizer,
+            cache: EmbedCache::default(),
             threshold,
             max_len: max_len.clamp(8, MAX_BI_MAX_LEN),
         })
@@ -105,8 +108,13 @@ impl BiEncoder {
     }
 
     pub fn embed(&mut self, text: &str) -> Result<Vec<f32>> {
+        if let Some(cached) = self.cache.get(text, self.max_len) {
+            return Ok(cached);
+        }
         let ids = self.tokenizer.encode_with_specials(text, self.max_len)?;
-        self.model.embed(&ids)
+        let vec = self.model.embed(&ids)?;
+        self.cache.insert(text, self.max_len, vec.clone());
+        Ok(vec)
     }
 
     pub fn embed_verdict(&mut self, text: &str, index: Option<usize>) -> Result<EmbedVerdict> {
@@ -118,6 +126,31 @@ impl BiEncoder {
             embedding,
             index,
         })
+    }
+
+    pub fn embed_batch(&mut self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+        if texts.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut results: Vec<Option<Vec<f32>>> = vec![None; texts.len()];
+        let mut miss_indices = Vec::new();
+        let mut miss_seqs = Vec::new();
+        for (i, &text) in texts.iter().enumerate() {
+            if let Some(cached) = self.cache.get(text, self.max_len) {
+                results[i] = Some(cached);
+            } else {
+                miss_seqs.push(self.tokenizer.encode_with_specials(text, self.max_len)?);
+                miss_indices.push(i);
+            }
+        }
+        if !miss_seqs.is_empty() {
+            let computed = self.model.embed_batch(miss_seqs)?;
+            for (idx, vec) in miss_indices.into_iter().zip(computed) {
+                self.cache.insert(texts[idx], self.max_len, vec.clone());
+                results[idx] = Some(vec);
+            }
+        }
+        Ok(results.into_iter().map(|v| v.expect("filled")).collect())
     }
 
     pub fn similarity(&mut self, first: &str, second: &str) -> Result<SimilarityVerdict> {

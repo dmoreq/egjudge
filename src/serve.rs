@@ -28,11 +28,20 @@ use crate::run::{resolve_max_len, resolve_threshold, ServeOptions};
 /// growing memory without bound.
 const MAX_LINE_BYTES: usize = 256 * 1024;
 
+/// Upper bound on one `embed_batch` request in `serve` mode.
+const MAX_BATCH_ITEMS: usize = 32;
+
+#[derive(Debug, serde::Deserialize)]
+pub struct BatchTextPayload {
+    pub texts: Vec<String>,
+}
+
 #[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
 pub enum ServeRequest {
     Similarity(PairPayload),
     Embed(TextPayload),
+    EmbedBatch(BatchTextPayload),
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -66,6 +75,16 @@ pub fn parse_envelope(line: &str) -> Result<ServeEnvelope> {
     match &envelope.payload {
         ServeRequest::Similarity(pair) => validate_pair(&pair.text_a, &pair.text_b)?,
         ServeRequest::Embed(item) => validate_text(&item.text)?,
+        ServeRequest::EmbedBatch(batch) => {
+            if batch.texts.is_empty() || batch.texts.len() > MAX_BATCH_ITEMS {
+                return Err(Error::Input(format!(
+                    "texts batch must contain 1..={MAX_BATCH_ITEMS} items"
+                )));
+            }
+            for item in &batch.texts {
+                validate_text(item)?;
+            }
+        }
     }
     Ok(envelope)
 }
@@ -225,6 +244,16 @@ fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<String> {
             })?),
             Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
         },
+        ServeRequest::EmbedBatch(batch) => {
+            let refs: Vec<&str> = batch.texts.iter().map(String::as_str).collect();
+            match encoder.embed_batch(&refs) {
+                Ok(embeddings) => Ok(serde_json::to_string(&json!({
+                    "language": name,
+                    "embeddings": embeddings,
+                }))?),
+                Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+            }
+        }
     }
 }
 
@@ -275,7 +304,7 @@ mod tests {
                 assert_eq!(pair.text_a, "a1");
                 assert_eq!(pair.text_b, "b1");
             }
-            ServeRequest::Embed(_) => panic!("expected Similarity"),
+            ServeRequest::Embed(_) | ServeRequest::EmbedBatch(_) => panic!("expected Similarity"),
         }
     }
 
@@ -284,8 +313,18 @@ mod tests {
         let request = parse_request("{\"text\":\"hello\"}").unwrap();
         match request {
             ServeRequest::Embed(item) => assert_eq!(item.text, "hello"),
-            ServeRequest::Similarity(_) => panic!("expected Embed"),
+            ServeRequest::Similarity(_) | ServeRequest::EmbedBatch(_) => panic!("expected Embed"),
         }
+    }
+
+    #[test]
+    fn valid_embed_batch_request_parses() {
+        let request = parse_request("{\"texts\":[\"a\",\"b\"]}").unwrap();
+        match request {
+            ServeRequest::EmbedBatch(batch) => assert_eq!(batch.texts, vec!["a", "b"]),
+            _ => panic!("expected EmbedBatch"),
+        }
+        assert!(parse_request("{\"texts\":[]}").is_err());
     }
 
     #[test]
