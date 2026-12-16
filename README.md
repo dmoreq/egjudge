@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
+    <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
+  </picture>
 </p>
 
 <p align="center">
@@ -65,11 +68,17 @@
 ## Evolution & Architecture
 
 <p align="center">
-  <img src="assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 owl-int4 to v3" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/evolution-v1-v3-dark.svg" />
+    <img src="assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 owl-int4 to v3" />
+  </picture>
 </p>
 
 <p align="center">
-  <img src="assets/architecture-pipeline.svg" width="100%" alt="engram-judge offline inference architecture pipeline" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-pipeline-dark.svg" />
+    <img src="assets/architecture-pipeline.svg" width="100%" alt="engram-judge offline inference architecture pipeline" />
+  </picture>
 </p>
 
 ---
