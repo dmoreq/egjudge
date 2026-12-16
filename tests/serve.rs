@@ -101,3 +101,26 @@ fn serve_warmup_loads_before_reading_stdin() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+#[test]
+fn serve_accepts_no_cache_flag_and_exits_zero_on_eof() {
+    let child = Command::new(binary())
+        .args([
+            "serve",
+            "--no-cache",
+            "--model",
+            "/nonexistent/eg-judge-model",
+        ])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

@@ -102,6 +102,7 @@ fn dispatch(
             warmup,
             no_veto,
             veto_mode,
+            no_cache,
             ..
         } => crate::serve::run(
             registry.clone(),
@@ -114,6 +115,7 @@ fn dispatch(
                 max_loaded: *max_loaded,
                 warmup: *warmup,
                 veto_mode: resolve_veto(*no_veto, *veto_mode),
+                cache_capacity: if *no_cache { 0 } else { 2048 },
             },
         ),
     }
@@ -132,6 +134,8 @@ pub struct ServeOptions {
     pub warmup: bool,
     /// Behavioral veto mode for similarity verdicts.
     pub veto_mode: VetoMode,
+    /// Embedding cache capacity (`0` disables caching).
+    pub cache_capacity: usize,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -145,6 +149,7 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         max_len: _,
         no_veto,
         veto_mode,
+        no_cache,
     } = command
     else {
         unreachable!("similarity_command called with another subcommand")
@@ -153,6 +158,9 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     if *stdin {
         let pairs = batch::read_stdin_pairs()?;
         let mut encoder = cfg.load_encoder(*threshold)?;
+        if *no_cache {
+            encoder.set_cache_capacity(0);
+        }
         let multi = pairs.len() > 1;
         let refs: Vec<(&str, &str)> = pairs
             .iter()
@@ -170,6 +178,9 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     let pair = read_pair(text_a, text_b, text_a_file, text_b_file)?;
     validate_pair(&pair.text_a, &pair.text_b)?;
     let mut encoder = cfg.load_encoder(*threshold)?;
+    if *no_cache {
+        encoder.set_cache_capacity(0);
+    }
     let verdict = encoder.similarity_with_veto(
         &cfg.language.name,
         &pair.text_a,
@@ -185,6 +196,7 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         text_file,
         stdin,
         max_len: _,
+        no_cache,
     } = command
     else {
         unreachable!("embed_command called with another subcommand")
@@ -192,6 +204,9 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     if *stdin {
         let texts = batch::read_stdin_texts()?;
         let mut encoder = cfg.load_encoder(None)?;
+        if *no_cache {
+            encoder.set_cache_capacity(0);
+        }
         let multi = texts.len() > 1;
         let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
         let embeddings = encoder.embed_batch(&refs)?;
@@ -210,6 +225,9 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     let value = read_one(text, text_file, "text")?;
     validate_text(&value)?;
     let mut encoder = cfg.load_encoder(None)?;
+    if *no_cache {
+        encoder.set_cache_capacity(0);
+    }
     let verdict = encoder.embed_verdict(&value, None)?;
     print_verdict(cfg, &verdict)
 }

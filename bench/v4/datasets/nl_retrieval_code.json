@@ -1,0 +1,420 @@
+{
+  "queries": [
+    {
+      "query_id": "qcode-00",
+      "language": "python",
+      "query": "read utf8 lines with strict byte limit without growing memory",
+      "relevant_ids": [
+        "code-00"
+      ]
+    },
+    {
+      "query_id": "qcode-01",
+      "language": "python",
+      "query": "retry failing remote call using exponential delay and random jitter",
+      "relevant_ids": [
+        "code-01"
+      ]
+    },
+    {
+      "query_id": "qcode-02",
+      "language": "python",
+      "query": "evict least recently accessed entries when cache exceeds capacity",
+      "relevant_ids": [
+        "code-02"
+      ]
+    },
+    {
+      "query_id": "qcode-03",
+      "language": "python",
+      "query": "parse comma separated rows skipping blank lines and trimming cells",
+      "relevant_ids": [
+        "code-03"
+      ]
+    },
+    {
+      "query_id": "qcode-04",
+      "language": "python",
+      "query": "compute running moving average over sliding numeric window",
+      "relevant_ids": [
+        "code-04"
+      ]
+    },
+    {
+      "query_id": "qcode-05",
+      "language": "python",
+      "query": "flatten arbitrarily nested lists into single depth sequence",
+      "relevant_ids": [
+        "code-05"
+      ]
+    },
+    {
+      "query_id": "qcode-06",
+      "language": "rust",
+      "query": "convert 32-bit float embedding into little-endian half precision bytes",
+      "relevant_ids": [
+        "code-06"
+      ]
+    },
+    {
+      "query_id": "qcode-07",
+      "language": "rust",
+      "query": "prevent symlink directory escape when opening user supplied relative path",
+      "relevant_ids": [
+        "code-07"
+      ]
+    },
+    {
+      "query_id": "qcode-08",
+      "language": "rust",
+      "query": "merge lexical bm25 ranking with dense cosine using reciprocal rank fusion",
+      "relevant_ids": [
+        "code-08"
+      ]
+    },
+    {
+      "query_id": "qcode-09",
+      "language": "rust",
+      "query": "acquire non-blocking advisory file lock before swapping database file",
+      "relevant_ids": [
+        "code-09"
+      ]
+    },
+    {
+      "query_id": "qcode-10",
+      "language": "rust",
+      "query": "split camel case and snake case identifier into lowercase search tokens",
+      "relevant_ids": [
+        "code-10"
+      ]
+    },
+    {
+      "query_id": "qcode-11",
+      "language": "rust",
+      "query": "compute 64-bit fnv1a content digest for deterministic deduplication",
+      "relevant_ids": [
+        "code-11"
+      ]
+    },
+    {
+      "query_id": "qcode-12",
+      "language": "typescript",
+      "query": "group array items into buckets keyed by selector function",
+      "relevant_ids": [
+        "code-12"
+      ]
+    },
+    {
+      "query_id": "qcode-13",
+      "language": "typescript",
+      "query": "debounce rapid UI input events until idle window elapses",
+      "relevant_ids": [
+        "code-13"
+      ]
+    },
+    {
+      "query_id": "qcode-14",
+      "language": "typescript",
+      "query": "sanitize untrusted html text by escaping angle brackets and quotes",
+      "relevant_ids": [
+        "code-14"
+      ]
+    },
+    {
+      "query_id": "qcode-15",
+      "language": "typescript",
+      "query": "parse query string parameters into dictionary of decoded strings",
+      "relevant_ids": [
+        "code-15"
+      ]
+    },
+    {
+      "query_id": "qcode-16",
+      "language": "typescript",
+      "query": "deep freeze nested configuration object to prevent runtime mutation",
+      "relevant_ids": [
+        "code-16"
+      ]
+    },
+    {
+      "query_id": "qcode-17",
+      "language": "typescript",
+      "query": "format byte count into human readable kilobyte or megabyte label",
+      "relevant_ids": [
+        "code-17"
+      ]
+    }
+  ],
+  "corpus": [
+    {
+      "doc_id": "code-00",
+      "language": "python",
+      "text": "io.stream.bounded_read def bounded_read(stream, max_bytes: int) -> bytes\nRead chunks up to byte ceiling and flag overflow.\ndef bounded_read(stream, max_bytes: int) -> bytes:\n    buf = bytearray()\n    while len(buf) < max_bytes:\n        chunk = stream.read(min(4096, max_bytes - len(buf)))\n        if not chunk: break\n        buf.extend(chunk)\n    return bytes(buf)"
+    },
+    {
+      "doc_id": "code-00-dist-0",
+      "language": "python",
+      "text": "misc.helper_0_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-00-dist-1",
+      "language": "python",
+      "text": "misc.helper_0_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-01",
+      "language": "python",
+      "text": "net.backoff.call_with_retry def call_with_retry(fn, max_tries: int, base_s: float)\nSleep with doubled interval plus jitter between failures.\ndef call_with_retry(fn, max_tries: int, base_s: float):\n    for step in range(max_tries):\n        try:\n            return fn()\n        except RuntimeError:\n            time.sleep(base_s * (2 ** step) + random.uniform(0, 0.1))\n    raise RuntimeError('exhausted')"
+    },
+    {
+      "doc_id": "code-01-dist-0",
+      "language": "python",
+      "text": "misc.helper_1_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-01-dist-1",
+      "language": "python",
+      "text": "misc.helper_1_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-02",
+      "language": "python",
+      "text": "cache.lru.put_item def put_item(store: OrderedDict, k: str, v: object, cap: int)\nInsert or promote key and pop oldest item when full.\ndef put_item(store: OrderedDict, k: str, v: object, cap: int):\n    if k in store:\n        store.move_to_end(k)\n    store[k] = v\n    if len(store) > cap:\n        store.popitem(last=False)"
+    },
+    {
+      "doc_id": "code-02-dist-0",
+      "language": "python",
+      "text": "misc.helper_2_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-02-dist-1",
+      "language": "python",
+      "text": "misc.helper_2_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-03",
+      "language": "python",
+      "text": "csv.parse.read_rows def read_rows(raw: str) -> list[list[str]]\nSplit lines, ignore empty rows, and strip whitespace around fields.\ndef read_rows(raw: str) -> list[list[str]]:\n    out = []\n    for line in raw.splitlines():\n        if not line.strip(): continue\n        out.append([c.strip() for c in line.split(',')])\n    return out"
+    },
+    {
+      "doc_id": "code-03-dist-0",
+      "language": "python",
+      "text": "misc.helper_3_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-03-dist-1",
+      "language": "python",
+      "text": "misc.helper_3_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-04",
+      "language": "python",
+      "text": "stats.win.rolling_mean def rolling_mean(xs: list[float], width: int) -> list[float]\nMaintain prefix sum over window of fixed width.\ndef rolling_mean(xs: list[float], width: int) -> list[float]:\n    if width <= 0 or width > len(xs): return []\n    s = sum(xs[:width])\n    out = [s / width]\n    for i in range(width, len(xs)):\n        s += xs[i] - xs[i - width]\n        out.append(s / width)\n    return out"
+    },
+    {
+      "doc_id": "code-04-dist-0",
+      "language": "python",
+      "text": "misc.helper_4_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-04-dist-1",
+      "language": "python",
+      "text": "misc.helper_4_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-05",
+      "language": "python",
+      "text": "col.iter.flatten_deep def flatten_deep(tree: list) -> list\nRecursively yield scalar elements from nested list structure.\ndef flatten_deep(tree: list) -> list:\n    out = []\n    for item in tree:\n        if isinstance(item, list): out.extend(flatten_deep(item))\n        else: out.append(item)\n    return out"
+    },
+    {
+      "doc_id": "code-05-dist-0",
+      "language": "python",
+      "text": "misc.helper_5_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-05-dist-1",
+      "language": "python",
+      "text": "misc.helper_5_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-06",
+      "language": "rust",
+      "text": "vec.codec.pack_half pub fn pack_half(vec: &[f32]) -> Vec<u8>\nQuantise normalized float vector into IEEE binary16 byte buffer.\npub fn pack_half(vec: &[f32]) -> Vec<u8> {\n    let mut out = Vec::with_capacity(vec.len() * 2);\n    for &v in vec { out.extend_from_slice(&f32_to_f16(v).to_le_bytes()); }\n    out\n}"
+    },
+    {
+      "doc_id": "code-06-dist-0",
+      "language": "rust",
+      "text": "misc.helper_6_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-06-dist-1",
+      "language": "rust",
+      "text": "misc.helper_6_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-07",
+      "language": "rust",
+      "text": "fs.guard.open_contained pub fn open_contained(root: &Path, rel: &str) -> Result<PathBuf>\nCanonicalize target and verify prefix stays inside root directory.\npub fn open_contained(root: &Path, rel: &str) -> Result<PathBuf> {\n    let canon_root = std::fs::canonicalize(root)?;\n    let target = std::fs::canonicalize(canon_root.join(rel))?;\n    if !target.starts_with(&canon_root) { return Err(err_escape()); }\n    Ok(target)\n}"
+    },
+    {
+      "doc_id": "code-07-dist-0",
+      "language": "rust",
+      "text": "misc.helper_7_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-07-dist-1",
+      "language": "rust",
+      "text": "misc.helper_7_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-08",
+      "language": "rust",
+      "text": "rank.hybrid.fuse_rrf pub fn fuse_rrf(lex: &[u64], dense: &[u64], k: f32) -> Vec<(u64, f32)>\nCombine two ranked id lists via 1 / (k + rank) score.\npub fn fuse_rrf(lex: &[u64], dense: &[u64], k: f32) -> Vec<(u64, f32)> {\n    let mut scores = HashMap::new();\n    for (i, &id) in lex.iter().enumerate() { *scores.entry(id).or_insert(0.0) += 1.0 / (k + i as f32 + 1.0); }\n    for (i, &id) in dense.iter().enumerate() { *scores.entry(id).or_insert(0.0) += 1.0 / (k + i as f32 + 1.0); }\n    sort_desc(scores)\n}"
+    },
+    {
+      "doc_id": "code-08-dist-0",
+      "language": "rust",
+      "text": "misc.helper_8_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-08-dist-1",
+      "language": "rust",
+      "text": "misc.helper_8_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-09",
+      "language": "rust",
+      "text": "db.lock.acquire_flock pub fn acquire_flock(path: &Path) -> Result<File>\nOpen lockfile and fail fast if another writer holds exclusive lock.\npub fn acquire_flock(path: &Path) -> Result<File> {\n    let f = OpenOptions::new().create(true).write(true).open(path)?;\n    try_lock_exclusive(&f)?;\n    Ok(f)\n}"
+    },
+    {
+      "doc_id": "code-09-dist-0",
+      "language": "rust",
+      "text": "misc.helper_9_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-09-dist-1",
+      "language": "rust",
+      "text": "misc.helper_9_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-10",
+      "language": "rust",
+      "text": "tok.split.split_ident pub fn split_ident(raw: &str) -> Vec<String>\nBreak identifier boundaries into normalized lowercase terms.\npub fn split_ident(raw: &str) -> Vec<String> {\n    raw.split('_').filter(|s| !s.is_empty()).map(|s| s.to_ascii_lowercase()).collect()\n}"
+    },
+    {
+      "doc_id": "code-10-dist-0",
+      "language": "rust",
+      "text": "misc.helper_10_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-10-dist-1",
+      "language": "rust",
+      "text": "misc.helper_10_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-11",
+      "language": "rust",
+      "text": "hash.fnv.digest64 pub fn digest64(bytes: &[u8]) -> u64\nFold bytes using FNV-1a offset basis and prime multiplier.\npub fn digest64(bytes: &[u8]) -> u64 {\n    let mut h: u64 = 0xcbf29ce484222325;\n    for &b in bytes { h ^= b as u64; h = h.wrapping_mul(0x100000001b3); }\n    h\n}"
+    },
+    {
+      "doc_id": "code-11-dist-0",
+      "language": "rust",
+      "text": "misc.helper_11_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-11-dist-1",
+      "language": "rust",
+      "text": "misc.helper_11_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-12",
+      "language": "typescript",
+      "text": "util.col.groupRecords export function groupRecords<T, K>(items: T[], pick: (x: T) => K): Map<K, T[]>\nPartition sequence into map buckets by derived key.\nexport function groupRecords<T, K>(items: T[], pick: (x: T) => K): Map<K, T[]> {\n  const m = new Map<K, T[]>();\n  for (const x of items) { const k = pick(x); m.set(k, [...(m.get(k) ?? []), x]); }\n  return m;\n}"
+    },
+    {
+      "doc_id": "code-12-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_12_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-12-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_12_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-13",
+      "language": "typescript",
+      "text": "ui.async.deferCall export function deferCall(fn: () => void, waitMs: number): () => void\nClear pending timer and schedule callback after quiet interval.\nexport function deferCall(fn: () => void, waitMs: number): () => void {\n  let id: ReturnType<typeof setTimeout> | undefined;\n  return () => { if (id) clearTimeout(id); id = setTimeout(fn, waitMs); };\n}"
+    },
+    {
+      "doc_id": "code-13-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_13_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-13-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_13_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-14",
+      "language": "typescript",
+      "text": "sec.html.escapeText export function escapeText(raw: string): string\nReplace special markup characters with safe entity codes.\nexport function escapeText(raw: string): string {\n  return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n}"
+    },
+    {
+      "doc_id": "code-14-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_14_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-14-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_14_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-15",
+      "language": "typescript",
+      "text": "http.url.parseQuery export function parseQuery(raw: string): Record<string, string>\nStrip leading question mark and decode key-value pairs.\nexport function parseQuery(raw: string): Record<string, string> {\n  const out: Record<string, string> = {};\n  for (const [k, v] of new URLSearchParams(raw)) out[k] = v;\n  return out;\n}"
+    },
+    {
+      "doc_id": "code-15-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_15_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-15-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_15_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-16",
+      "language": "typescript",
+      "text": "cfg.imm.deepFreeze export function deepFreeze<T extends object>(obj: T): Readonly<T>\nRecursively apply Object.freeze to all own object properties.\nexport function deepFreeze<T extends object>(obj: T): Readonly<T> {\n  for (const v of Object.values(obj)) { if (v && typeof v === 'object') deepFreeze(v); }\n  return Object.freeze(obj);\n}"
+    },
+    {
+      "doc_id": "code-16-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_16_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-16-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_16_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    },
+    {
+      "doc_id": "code-17",
+      "language": "typescript",
+      "text": "fmt.size.formatBytes export function formatBytes(n: number): string\nScale raw byte count by powers of 1024 with unit suffix.\nexport function formatBytes(n: number): string {\n  const units = ['B', 'KB', 'MB', 'GB'];\n  let i = 0; while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }\n  return `${n.toFixed(1)} ${units[i]}`;\n}"
+    },
+    {
+      "doc_id": "code-17-dist-0",
+      "language": "typescript",
+      "text": "misc.helper_17_0 fn helper_0(x: i32) -> i32\nInternal state counter helper.\nfn helper_0(x: i32) -> i32 { x + 1 }"
+    },
+    {
+      "doc_id": "code-17-dist-1",
+      "language": "typescript",
+      "text": "misc.helper_17_1 fn helper_1(x: i32) -> i32\nInternal state counter helper.\nfn helper_1(x: i32) -> i32 { x + 2 }"
+    }
+  ]
+}

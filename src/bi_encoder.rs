@@ -111,6 +111,10 @@ impl BiEncoder {
         self.threshold
     }
 
+    pub fn set_cache_capacity(&mut self, capacity: usize) {
+        self.cache = EmbedCache::new(capacity);
+    }
+
     fn apply_task_prefix<'a>(&self, task: EmbedTask, text: &'a str) -> Cow<'a, str> {
         let prefixes = &self.model.config().meta.task_prefixes;
         let prefix = match task {

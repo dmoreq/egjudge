@@ -1,0 +1,326 @@
+{
+  "queries": [
+    {
+      "query_id": "qmem-en-00",
+      "lang": "en",
+      "query": "database is locked when opening sqlite while desktop app runs",
+      "relevant_ids": [
+        "mem-00"
+      ]
+    },
+    {
+      "query_id": "qmem-en-01",
+      "lang": "en",
+      "query": "numeric drift between Apple GPU and CPU floating point inference",
+      "relevant_ids": [
+        "mem-01"
+      ]
+    },
+    {
+      "query_id": "qmem-en-02",
+      "lang": "en",
+      "query": "sequence gets silently clipped even when passing larger max_len flag",
+      "relevant_ids": [
+        "mem-02"
+      ]
+    },
+    {
+      "query_id": "qmem-en-03",
+      "lang": "en",
+      "query": "worker threads hang forever waiting on socket without deadline",
+      "relevant_ids": [
+        "mem-03"
+      ]
+    },
+    {
+      "query_id": "qmem-en-04",
+      "lang": "en",
+      "query": "cannot borrow self as mutable more than once in loop",
+      "relevant_ids": [
+        "mem-04"
+      ]
+    },
+    {
+      "query_id": "qmem-en-05",
+      "lang": "en",
+      "query": "string slicing panics on Vietnamese diacritics or emoji",
+      "relevant_ids": [
+        "mem-05"
+      ]
+    },
+    {
+      "query_id": "qmem-en-06",
+      "lang": "en",
+      "query": "metrics missing at end of short-lived CLI invocation",
+      "relevant_ids": [
+        "mem-06"
+      ]
+    },
+    {
+      "query_id": "qmem-en-07",
+      "lang": "en",
+      "query": "text unreadable on dark theme cards low contrast",
+      "relevant_ids": [
+        "mem-07"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-08",
+      "lang": "vi",
+      "query": "lỗi Cargo.lock khi chạy --locked sau khi thêm workspace crate mới",
+      "relevant_ids": [
+        "mem-08"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-09",
+      "lang": "vi",
+      "query": "ngăn chặn symlink trỏ ra ngoài thư mục gốc của kho mã",
+      "relevant_ids": [
+        "mem-09"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-10",
+      "lang": "vi",
+      "query": "giới hạn bộ nhớ khi đọc từng dòng NDJSON từ stdin",
+      "relevant_ids": [
+        "mem-10"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-11",
+      "lang": "vi",
+      "query": "cắt ngắn vector Matryoshka cần chuẩn hóa lại độ dài L2",
+      "relevant_ids": [
+        "mem-11"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-12",
+      "lang": "vi",
+      "query": "chia sẻ cơ sở dữ liệu ghi chú giữa các git worktree liên kết",
+      "relevant_ids": [
+        "mem-12"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-13",
+      "lang": "vi",
+      "query": "giữ bảng embedding ở dạng INT8 và chỉ giải nén token được tra cứu",
+      "relevant_ids": [
+        "mem-13"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-14",
+      "lang": "vi",
+      "query": "cách chọn tầng giữ lại khi tỉa mô hình bằng Block Influence",
+      "relevant_ids": [
+        "mem-14"
+      ]
+    },
+    {
+      "query_id": "qmem-vi-15",
+      "lang": "vi",
+      "query": "sắp xếp kết quả SQL ổn định giữa các lần build lại index",
+      "relevant_ids": [
+        "mem-15"
+      ]
+    }
+  ],
+  "corpus": [
+    {
+      "doc_id": "mem-00",
+      "key": "sqlite-wal-lock",
+      "tags": "sqlite database locked wal checkpoint",
+      "text": "key=sqlite-wal-lock tags=sqlite database locked wal checkpoint\nAlways copy sqlite + -wal to a temp path before reading live app state."
+    },
+    {
+      "doc_id": "mem-00-noise",
+      "key": "misc-note-0",
+      "tags": "build ci cache",
+      "text": "key=misc-note-0 tags=build ci cache\nRoutine artifact cleanup note 0."
+    },
+    {
+      "doc_id": "mem-01",
+      "key": "metal-f16-drift",
+      "tags": "metal cpu f16 cosine parity",
+      "text": "key=metal-f16-drift tags=metal cpu f16 cosine parity\nMetal f16 SDPA differs from CPU f32 by up to 0.009 cosine on 312 pairs."
+    },
+    {
+      "doc_id": "mem-01-noise",
+      "key": "misc-note-1",
+      "tags": "build ci cache",
+      "text": "key=misc-note-1 tags=build ci cache\nRoutine artifact cleanup note 1."
+    },
+    {
+      "doc_id": "mem-02",
+      "key": "tokenizer-truncation",
+      "tags": "tokenizer json truncation cap",
+      "text": "key=tokenizer-truncation tags=tokenizer json truncation cap\nStrip embedded truncation blocks from tokenizer.json so serving max_len applies."
+    },
+    {
+      "doc_id": "mem-02-noise",
+      "key": "misc-note-2",
+      "tags": "build ci cache",
+      "text": "key=misc-note-2 tags=build ci cache\nRoutine artifact cleanup note 2."
+    },
+    {
+      "doc_id": "mem-03",
+      "key": "http-timeout-pool",
+      "tags": "connection pool timeout retry",
+      "text": "key=http-timeout-pool tags=connection pool timeout retry\nSet both connect and read timeouts on HTTP clients to avoid hung workers."
+    },
+    {
+      "doc_id": "mem-03-noise",
+      "key": "misc-note-3",
+      "tags": "build ci cache",
+      "text": "key=misc-note-3 tags=build ci cache\nRoutine artifact cleanup note 3."
+    },
+    {
+      "doc_id": "mem-04",
+      "key": "rust-borrow-split",
+      "tags": "borrow checker mutable field split",
+      "text": "key=rust-borrow-split tags=borrow checker mutable field split\nSplit struct fields into disjoint references before mutating inside loops."
+    },
+    {
+      "doc_id": "mem-04-noise",
+      "key": "misc-note-4",
+      "tags": "build ci cache",
+      "text": "key=misc-note-4 tags=build ci cache\nRoutine artifact cleanup note 4."
+    },
+    {
+      "doc_id": "mem-05",
+      "key": "utf8-char-boundary",
+      "tags": "utf8 slice panic multi-byte",
+      "text": "key=utf8-char-boundary tags=utf8 slice panic multi-byte\nNever slice Rust &str by byte index without checking is_char_boundary."
+    },
+    {
+      "doc_id": "mem-05-noise",
+      "key": "misc-note-5",
+      "tags": "build ci cache",
+      "text": "key=misc-note-5 tags=build ci cache\nRoutine artifact cleanup note 5."
+    },
+    {
+      "doc_id": "mem-06",
+      "key": "otel-batch-flush",
+      "tags": "telemetry flush shutdown drain",
+      "text": "key=otel-batch-flush tags=telemetry flush shutdown drain\nFlush buffered metric exporters before process exit to prevent dropped tail spans."
+    },
+    {
+      "doc_id": "mem-06-noise",
+      "key": "misc-note-6",
+      "tags": "build ci cache",
+      "text": "key=misc-note-6 tags=build ci cache\nRoutine artifact cleanup note 6."
+    },
+    {
+      "doc_id": "mem-07",
+      "key": "css-token-contrast",
+      "tags": "accessibility wcag contrast dark",
+      "text": "key=css-token-contrast tags=accessibility wcag contrast dark\nEnsure body text meets 4.5:1 contrast ratio on both light and dark surfaces."
+    },
+    {
+      "doc_id": "mem-07-noise",
+      "key": "misc-note-7",
+      "tags": "build ci cache",
+      "text": "key=misc-note-7 tags=build ci cache\nRoutine artifact cleanup note 7."
+    },
+    {
+      "doc_id": "mem-08",
+      "key": "cargo-lock-offline",
+      "tags": "cargo locked offline allowlist",
+      "text": "key=cargo-lock-offline tags=cargo locked offline allowlist\nRun cargo check --offline once to update Cargo.lock before --locked CI gates."
+    },
+    {
+      "doc_id": "mem-08-noise",
+      "key": "misc-note-8",
+      "tags": "build ci cache",
+      "text": "key=misc-note-8 tags=build ci cache\nRoutine artifact cleanup note 8."
+    },
+    {
+      "doc_id": "mem-09",
+      "key": "symlink-path-escape",
+      "tags": "symlink traversal canonicalize",
+      "text": "key=symlink-path-escape tags=symlink traversal canonicalize\nCheck symlink_metadata before canonicalize so dangling links never escape root."
+    },
+    {
+      "doc_id": "mem-09-noise",
+      "key": "misc-note-9",
+      "tags": "build ci cache",
+      "text": "key=misc-note-9 tags=build ci cache\nRoutine artifact cleanup note 9."
+    },
+    {
+      "doc_id": "mem-10",
+      "key": "ndjson-line-cap",
+      "tags": "bounded stdin line memory",
+      "text": "key=ndjson-line-cap tags=bounded stdin line memory\nCap every NDJSON request line at 256 KiB before JSON deserialization."
+    },
+    {
+      "doc_id": "mem-10-noise",
+      "key": "misc-note-10",
+      "tags": "build ci cache",
+      "text": "key=misc-note-10 tags=build ci cache\nRoutine artifact cleanup note 10."
+    },
+    {
+      "doc_id": "mem-11",
+      "key": "matryoshka-renorm",
+      "tags": "matryoshka truncation l2 norm",
+      "text": "key=matryoshka-renorm tags=matryoshka truncation l2 norm\nRe-normalize truncated prefix vectors to unit L2 norm before f16 packing."
+    },
+    {
+      "doc_id": "mem-11-noise",
+      "key": "misc-note-11",
+      "tags": "build ci cache",
+      "text": "key=misc-note-11 tags=build ci cache\nRoutine artifact cleanup note 11."
+    },
+    {
+      "doc_id": "mem-12",
+      "key": "git-worktree-shared",
+      "tags": "worktree shared memory database",
+      "text": "key=git-worktree-shared tags=worktree shared memory database\nShare global and local memory.db across linked git worktrees automatically."
+    },
+    {
+      "doc_id": "mem-12-noise",
+      "key": "misc-note-12",
+      "tags": "build ci cache",
+      "text": "key=misc-note-12 tags=build ci cache\nRoutine artifact cleanup note 12."
+    },
+    {
+      "doc_id": "mem-13",
+      "key": "int8-lazy-embed",
+      "tags": "int8 embedding table lazy dequant",
+      "text": "key=int8-lazy-embed tags=int8 embedding table lazy dequant\nKeep embedding weights U8 on device and dequantize only looked-up token ids."
+    },
+    {
+      "doc_id": "mem-13-noise",
+      "key": "misc-note-13",
+      "tags": "build ci cache",
+      "text": "key=misc-note-13 tags=build ci cache\nRoutine artifact cleanup note 13."
+    },
+    {
+      "doc_id": "mem-14",
+      "key": "bi-pruning-layers",
+      "tags": "block influence layer selection",
+      "text": "key=bi-pruning-layers tags=block influence layer selection\nDrop lowest-influence layers via 1 - cos(h_in, h_out) and self-distill."
+    },
+    {
+      "doc_id": "mem-14-noise",
+      "key": "misc-note-14",
+      "tags": "build ci cache",
+      "text": "key=misc-note-14 tags=build ci cache\nRoutine artifact cleanup note 14."
+    },
+    {
+      "doc_id": "mem-15",
+      "key": "deterministic-order",
+      "tags": "tie breaker deterministic sql",
+      "text": "key=deterministic-order tags=tie breaker deterministic sql\nAppend qualname, file_path, line_start tie-breakers to every SQL ORDER BY."
+    },
+    {
+      "doc_id": "mem-15-noise",
+      "key": "misc-note-15",
+      "tags": "build ci cache",
+      "text": "key=misc-note-15 tags=build ci cache\nRoutine artifact cleanup note 15."
+    }
+  ]
+}

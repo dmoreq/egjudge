@@ -113,6 +113,7 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
             recipe_threshold: options.recipe_threshold,
             max_len: options.max_len,
             veto_mode: options.veto_mode,
+            cache_capacity: options.cache_capacity,
         },
     )?;
     if warmup {

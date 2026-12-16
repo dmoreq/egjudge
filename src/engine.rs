@@ -29,6 +29,7 @@ pub struct EngineOptions {
     pub recipe_threshold: Option<f32>,
     pub max_len: Option<usize>,
     pub veto_mode: VetoMode,
+    pub cache_capacity: usize,
 }
 
 impl Default for EngineOptions {
@@ -40,6 +41,7 @@ impl Default for EngineOptions {
             recipe_threshold: None,
             max_len: None,
             veto_mode: VetoMode::SingleSite,
+            cache_capacity: 2048,
         }
     }
 }
@@ -141,7 +143,7 @@ impl JudgeEngine {
             let threshold =
                 resolve_threshold(None, language.threshold, self.options.recipe_threshold);
             let max_len = resolve_max_len(self.options.max_len, language.max_len);
-            let encoder = BiEncoder::load_on_device(
+            let mut encoder = BiEncoder::load_on_device(
                 &language.dir,
                 choice.device.clone(),
                 choice.name,
@@ -149,6 +151,7 @@ impl JudgeEngine {
                 threshold,
                 max_len,
             )?;
+            encoder.set_cache_capacity(self.options.cache_capacity);
             self.loaded.insert(name.clone(), encoder);
         }
         admit(&mut self.loaded, &mut self.lru, &name);

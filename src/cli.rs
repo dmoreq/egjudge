@@ -100,6 +100,9 @@ pub enum Command {
         /// Deterministic behavioral veto mode
         #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
         veto_mode: CliVetoMode,
+        /// Disable in-process embedding cache (measure cold uncached inference)
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Print the pooled, L2-normalised embedding of one text or an NDJSON --stdin batch
     Embed {
@@ -115,6 +118,9 @@ pub enum Command {
         /// Token cap (defaults to language config or 512)
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
+        /// Disable in-process embedding cache
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Serve verdicts over a persistent stdio pipe (one request line, one
     /// verdict line, repeated until EOF)
@@ -134,6 +140,9 @@ pub enum Command {
         /// Deterministic behavioral veto mode
         #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
         veto_mode: CliVetoMode,
+        /// Disable in-process embedding cache
+        #[arg(long)]
+        no_cache: bool,
     },
     /// List installed languages, their checkpoints and thresholds
     Languages,
