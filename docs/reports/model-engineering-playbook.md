@@ -10,7 +10,7 @@
 
 ## TL;DR
 
-`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer (`6l`) per-row INT8 bi-encoders (`engram/python-6l` v2: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`). For `v1.1.7` (`v3` checkpoints, `embed_cache`, and batched forward pass), see [`2026-12-16_v3-benchmark-report.md`](2026-12-16_v3-benchmark-report.md).
+`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer (`6l`) per-row INT8 bi-encoders (`engram/python-6l` v2: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`). For `v1.1.7` (`v3` checkpoints, `embed_cache`, and batched forward pass), see [`v3-benchmark-report.md`](v3-benchmark-report.md).
 
 Three engineering levers drove the outcome: isolating training per language, fixing length-confounded evaluation plus context-window truncation (`+0.2939` Rust AUC), and pairing batched Metal sliding-window SDPA with lazy on-device INT8 embedding dequantisation.
 
@@ -19,8 +19,23 @@ Three engineering levers drove the outcome: isolating training per language, fix
 ## 1. Cross-Arm Evolution Summary
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/model-compression-dark.svg" />
+    <img src="../../assets/model-compression-light.svg" width="100%" alt="Checkpoint compression and speedup from v1 to v3" />
+  </picture>
+</p>
+
+<p align="center">
   <img src="../../assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 to v3" />
 </p>
+
+```mermaid
+flowchart LR
+    D[Clean Pairs + AST/LLM Rewrites] --> T[BI-Selected 6L ModernBERT]
+    T --> Q[Per-Row INT8 Quantization]
+    Q --> C[Dev Threshold Calibration]
+    C --> G[Frozen Track A + Metal Gate]
+```
 
 ### 1.1 Shipped Runtime Protocol (`P1`, Apple M3 Metal, Batch 1)
 
@@ -77,7 +92,7 @@ Zero-leakage suite: `cattrs` + `requests` (Python, `n=100` `S1`), `clap` + `ripg
 | `gpt-5.4-nano` (`LLM-Direct`) | `0.990` (`0.954`) | `0.983` (`0.956`) | `0.963` | `0.923` | `1063 ms` / `946 ms` | `0.04` |
 | `gpt-oss-120b` (`LLM-Direct`) | `0.990` (`0.422`) | `0.983` (`0.364`) | `1.000` | `0.923` | `544 ms` / `493 ms` | `0.06` |
 
-Reading: frontier LLMs separate `S1` pairs almost perfectly at `800–1100 ms`/pair and a non-zero price; `P1` matches them on `S1` recall (`0.92–1.00`) at `~5–7 ms`/pair and `$0`, at lower precision. On the `S4` near-miss band `P1` collapses to an all-`duplicate` verdict (Python `F1 0.708`, Rust `0.462`, every mutant scored above the threshold) while the LLMs stay at `F1 0.92–1.00`; the deterministic single-site veto is what recovers `P1` precision (`0.976` Python, `0.667` Rust) without an API call. `gpt-oss` AUC below `0.5` on `S1` reflects an inverted/uninformative `score` field, not inverted decisions: its F1 is `0.99`. Full matrices, CIs, McNemar, symmetry, repeatability, and self-preference audit: [`2026-12-14_kaggle-llm-head-to-head-benchmark.md`](2026-12-14_kaggle-llm-head-to-head-benchmark.md).
+Reading: frontier LLMs separate `S1` pairs almost perfectly at `800–1100 ms`/pair and a non-zero price; `P1` matches them on `S1` recall (`0.92–1.00`) at `~5–7 ms`/pair and `$0`, at lower precision. On the `S4` near-miss band `P1` collapses to an all-`duplicate` verdict (Python `F1 0.708`, Rust `0.462`, every mutant scored above the threshold) while the LLMs stay at `F1 0.92–1.00`; the deterministic single-site veto is what recovers `P1` precision (`0.976` Python, `0.667` Rust) without an API call. `gpt-oss` AUC below `0.5` on `S1` reflects an inverted/uninformative `score` field, not inverted decisions: its F1 is `0.99`. Full matrices, CIs, McNemar, symmetry, repeatability, and self-preference audit: [`llm-head-to-head-benchmark.md`](llm-head-to-head-benchmark.md).
 
 ## 2. Architecture Pivot: Monolithic Multilingual -> Per-Language Registry
 

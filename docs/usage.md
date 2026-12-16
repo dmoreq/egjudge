@@ -14,6 +14,25 @@ flowchart LR
 
 ## Subcommands
 
+```mermaid
+sequenceDiagram
+    participant Client as engram (CLI / MCP)
+    participant Pipe as eg-judge serve (stdin/stdout)
+    participant Cache as EmbedCache (LRU)
+    participant Model as INT8 ModernBERT (Metal/CPU)
+
+    Client->>Pipe: {"text_a":"...","text_b":"..."}
+    Pipe->>Cache: lookup normalized text
+    alt cache miss
+        Pipe->>Model: batched forward pass
+        Model-->>Pipe: L2-normalized vectors
+        Pipe->>Cache: insert
+    end
+    Pipe-->>Client: {"decision":"...","similarity":0.86,"latency_ms":2.4}
+    Client->>Pipe: EOF
+    Pipe-->>Client: clean exit 0
+```
+
 - `similarity`: compares `--text-a`/`--text-b`, their `-file` forms, or `{"text_a": ..., "text_b": ...}` on stdin.
 - `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`.
 - `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>` (checkpoint cache bound, default `2`) and `--warmup` (one forward pass before the first line).

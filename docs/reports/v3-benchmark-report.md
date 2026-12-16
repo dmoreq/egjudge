@@ -36,7 +36,7 @@ Note: `S5` boilerplate F1 is `1.000` (`AUC = 1.000`) for both `v3` and `v2` acro
 
 ### 1.3 Protocol `LLM-Direct` (Prompt-Only JSON Reference Baselines)
 
-Measured on `bench/` rev `2026-12-14b` (`ibm/granite-4.0-h-small`) and the earlier `v1.1.5` Track A suite (`n=100` Py S1, `n=20` Rs S4; full details in [`2026-12-14_kaggle-llm-head-to-head-benchmark.md`](2026-12-14_kaggle-llm-head-to-head-benchmark.md)).
+Measured on `bench/` rev `2026-12-14b` (`ibm/granite-4.0-h-small`) and the earlier `v1.1.5` Track A suite (`n=100` Py S1, `n=20` Rs S4; full details in [`llm-head-to-head-benchmark.md`](llm-head-to-head-benchmark.md)).
 
 | Arm (`LLM-Direct`) | Suite | Python S1 F1 (AUC) | Python S4 F1 | Rust S1 F1 (AUC) | Rust S4 F1 | p50 Py | p50 Rs | $/1k pairs | Disk |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -25,9 +25,9 @@ Offline semantic judge for `engram` gray-zone code similarity and embedding task
 
 ## Benchmark & Engineering Reports
 
-- **[v3 Benchmark Report (2026-12-16)](reports/2026-12-16_v3-benchmark-report.md)** — `v3` INT8 Track A + TypeScript holdout results.
-- **[Kaggle LLM Head-to-Head (2026-12-14)](reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md)** — Comparison against frontier cloud LLMs (`Claude Sonnet 5`, `Gemini 3 Flash`, `GPT-5.4-nano`, `Granite 4.0`).
-- **[Model Engineering Playbook (2026-12-14)](reports/2026-12-14_model-engineering-playbook.md)** — Dataset curation, quantization, and threshold calibration workflow.
+- **[v3 Benchmark Report (2026-12-16)](reports/v3-benchmark-report.md)** — `v3` INT8 Track A + TypeScript holdout results.
+- **[Kaggle LLM Head-to-Head (2026-12-14)](reports/llm-head-to-head-benchmark.md)** — Comparison against frontier cloud LLMs (`Claude Sonnet 5`, `Gemini 3 Flash`, `GPT-5.4-nano`, `Granite 4.0`).
+- **[Model Engineering Playbook (2026-12-14)](reports/model-engineering-playbook.md)** — Dataset curation, quantization, and threshold calibration workflow.
 
 ---
 

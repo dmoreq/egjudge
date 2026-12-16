@@ -21,6 +21,13 @@ Trained on Python pairs only (`engram` language-registry architecture). For Rust
 
 ## Model Details
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/model-compression-dark.svg" />
+    <img src="../../assets/model-compression-light.svg" width="100%" alt="Checkpoint compression and speedup from v1 to v3" />
+  </picture>
+</p>
+
 | Property | Value |
 | :--- | :--- |
 | Hub Repository | [DMoreQ/engram-judge-python](https://huggingface.co/DMoreQ/engram-judge-python) |
@@ -52,7 +59,7 @@ Zero-leakage suite on `cattrs` + `requests` (`319` pairs: `200` `S1`, `80` `S4`,
 
 `python-6l` v2 lifts `S1` F1 by **`+37.50 pp`** (`95% CI [+29.49, +47.37]`, `p_holm = 0.0`) and `S5` F1 by **`+33.33 pp`** (`p_holm = 8e-06`) over `v1` (`t=0.52`), at `124.8 MB` Peak RSS and `27.93 MB` disk, while serving raw code with zero header schema coupling.
 
-Full cross-version engineering history and metrics: [`docs/reports/2026-12-14_model-engineering-playbook.md`](../reports/2026-12-14_model-engineering-playbook.md).
+Full cross-version engineering history and metrics: [`docs/reports/model-engineering-playbook.md`](../reports/model-engineering-playbook.md).
 
 <details>
 <summary>Historical v1 &amp; P2 development benchmarks</summary>

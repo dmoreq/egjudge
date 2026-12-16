@@ -21,6 +21,13 @@ Distilled from `engram/rust-10l` (`jhu-clsp/ettin-encoder-32m` MIT init, `6,176`
 
 ## Model Details
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/model-compression-dark.svg" />
+    <img src="../../assets/model-compression-light.svg" width="100%" alt="Checkpoint compression and speedup from v1 to v3" />
+  </picture>
+</p>
+
 | Property | Value |
 | :--- | :--- |
 | Hub Repository | [DMoreQ/engram-judge-rust](https://huggingface.co/DMoreQ/engram-judge-rust) |
