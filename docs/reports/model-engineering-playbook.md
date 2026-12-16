@@ -26,7 +26,10 @@ Three engineering levers drove the outcome: isolating training per language, fix
 </p>
 
 <p align="center">
-  <img src="../../assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 to v3" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/evolution-v1-v3-dark.svg" />
+    <img src="../../assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 to v3" />
+  </picture>
 </p>
 
 ```mermaid
