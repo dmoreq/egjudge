@@ -1,35 +1,19 @@
 //! Subcommand execution: resolve inputs, load once, print one JSON line.
-//!
-//! The model directory is a language registry root: `index.json` maps a language to its
-//! checkpoint. `--language` picks one, otherwise the registry default is served. A root without
-//! `index.json` is a single checkpoint and answers as `python`.
-//!
-//! `--stdin` switches to an NDJSON batch: one pair or text per line, one
-//! verdict line per item, a single model load for the whole batch.
 
 use std::path::PathBuf;
 
+use engram_judge_core::languages::{round_threshold, Language, Registry};
+use engram_judge_core::recipe::Recipe;
+use engram_judge_core::veto::VetoMode;
 use serde::Serialize;
 use serde_json::json;
 
 use crate::batch::{self, validate_pair, validate_text, PairPayload};
 use crate::bi_encoder::BiEncoder;
-use crate::cli::{Cli, Command};
+use crate::cli::{Cli, CliVetoMode, Command};
 use crate::device::DevicePreference;
+use crate::engine::{resolve_max_len, resolve_threshold, DEFAULT_THRESHOLD};
 use crate::error::{Error, Result};
-use crate::languages::{round_threshold, Language, Registry};
-use crate::recipe::Recipe;
-
-pub const DEFAULT_THRESHOLD: f32 = 0.5;
-
-pub fn resolve_threshold(override_t: Option<f32>, lang: Option<f32>, recipe: Option<f32>) -> f32 {
-    override_t.or(lang).or(recipe).unwrap_or(DEFAULT_THRESHOLD)
-}
-
-pub fn resolve_max_len(cli: Option<usize>, lang: Option<usize>) -> usize {
-    cli.or(lang)
-        .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN)
-}
 
 #[derive(Serialize)]
 struct TaggedVerdict<'a, T> {
@@ -94,6 +78,14 @@ fn command_max_len(command: &Command) -> Option<usize> {
     }
 }
 
+fn resolve_veto(no_veto: bool, mode: CliVetoMode) -> VetoMode {
+    if no_veto {
+        VetoMode::Off
+    } else {
+        mode.into()
+    }
+}
+
 fn dispatch(
     cfg: &LoadConfig,
     registry: &Registry,
@@ -106,7 +98,11 @@ fn dispatch(
         Command::Similarity { .. } => similarity_command(cfg, &cli.command),
         Command::Embed { .. } => embed_command(cfg, &cli.command),
         Command::Serve {
-            max_loaded, warmup, ..
+            max_loaded,
+            warmup,
+            no_veto,
+            veto_mode,
+            ..
         } => crate::serve::run(
             registry.clone(),
             ServeOptions {
@@ -117,6 +113,7 @@ fn dispatch(
                 max_len: cli_max_len,
                 max_loaded: *max_loaded,
                 warmup: *warmup,
+                veto_mode: resolve_veto(*no_veto, *veto_mode),
             },
         ),
     }
@@ -133,6 +130,8 @@ pub struct ServeOptions {
     pub max_loaded: usize,
     /// Preload the served language and run one forward pass before reading stdin.
     pub warmup: bool,
+    /// Behavioral veto mode for similarity verdicts.
+    pub veto_mode: VetoMode,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -144,16 +143,23 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         stdin,
         threshold,
         max_len: _,
+        no_veto,
+        veto_mode,
     } = command
     else {
         unreachable!("similarity_command called with another subcommand")
     };
+    let effective_veto = resolve_veto(*no_veto, *veto_mode);
     if *stdin {
         let pairs = batch::read_stdin_pairs()?;
         let mut encoder = cfg.load_encoder(*threshold)?;
         let multi = pairs.len() > 1;
-        for (index, pair) in pairs.iter().enumerate() {
-            let mut verdict = encoder.similarity(&pair.text_a, &pair.text_b)?;
+        let refs: Vec<(&str, &str)> = pairs
+            .iter()
+            .map(|p| (p.text_a.as_str(), p.text_b.as_str()))
+            .collect();
+        let verdicts = encoder.similarity_batch(&cfg.language.name, &refs, effective_veto)?;
+        for (index, mut verdict) in verdicts.into_iter().enumerate() {
             if multi {
                 verdict.index = Some(index);
             }
@@ -164,7 +170,12 @@ fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     let pair = read_pair(text_a, text_b, text_a_file, text_b_file)?;
     validate_pair(&pair.text_a, &pair.text_b)?;
     let mut encoder = cfg.load_encoder(*threshold)?;
-    let verdict = encoder.similarity(&pair.text_a, &pair.text_b)?;
+    let verdict = encoder.similarity_with_veto(
+        &cfg.language.name,
+        &pair.text_a,
+        &pair.text_b,
+        effective_veto,
+    )?;
     print_verdict(cfg, &verdict)
 }
 
@@ -203,10 +214,6 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     print_verdict(cfg, &verdict)
 }
 
-/// Write one NDJSON line and flush it.
-///
-/// A consumer that closes the pipe must surface as `Error::Io` (exit 6), not as a `println!`
-/// panic with exit 101, which is outside the documented contract.
 fn emit(line: &str) -> Result<()> {
     use std::io::Write;
     let stdout = std::io::stdout();
@@ -226,11 +233,8 @@ fn print_verdict<T: serde::Serialize>(cfg: &LoadConfig, verdict: &T) -> Result<(
 
 fn device_info(cfg: &LoadConfig) -> Result<()> {
     let choice = crate::device::DeviceChoice::select(cfg.preference)?;
-    // `recipe_threshold` keeps its historical meaning: the first threshold in the precedence chain
-    // (registry, else recipe). `effective_threshold` is the value the encoder actually receives
-    // when no `--threshold` override is given, so a registry threshold that outranks `--recipe`
-    // shows up there instead of being hidden.
     let effective = resolve_threshold(None, cfg.threshold, cfg.recipe_threshold);
+    let _ = DEFAULT_THRESHOLD;
     emit(
         &json!({
             "device": choice.name,
@@ -246,40 +250,9 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
 }
 
 fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
-    if let Some(dir) = explicit {
-        return Ok(dir);
-    }
-    if let Some(dir) = env_path("EG_ENGRAM_MODELS") {
-        return Ok(dir);
-    }
-    let default_root = home()?.join(".engram").join("judge").join("models");
-    // `symlink_metadata` (not `exists`) so a corrupt registry entry keeps `default_root` selected
-    // and fails its own load, instead of silently falling back to the legacy single checkpoint.
-    if std::fs::symlink_metadata(default_root.join("index.json")).is_ok() {
-        return Ok(default_root);
-    }
-    // Legacy single-checkpoint override, only until a registry is installed.
-    if let Some(dir) = env_path("EG_JUDGE_MODEL") {
-        return Ok(dir);
-    }
-    Ok(default_root)
+    engram_judge_core::languages::resolve_model_dir(explicit).map_err(Error::from)
 }
 
-fn env_path(name: &str) -> Option<PathBuf> {
-    match std::env::var(name) {
-        Ok(value) if !value.is_empty() => Some(PathBuf::from(value)),
-        _ => None,
-    }
-}
-
-fn home() -> Result<PathBuf> {
-    std::env::var("HOME")
-        .map(PathBuf::from)
-        .map_err(|_| Error::Input("HOME is unset; pass --model".to_string()))
-}
-
-/// Resolve inline flags, `*-file` flags, or (as the last resort) a single JSON
-/// pair on stdin. `--stdin` batches go through `batch::read_stdin_pairs`.
 fn read_pair(
     text_a: &Option<String>,
     text_b: &Option<String>,
@@ -306,7 +279,7 @@ fn read_one(inline: &Option<String>, file: &Option<PathBuf>, label: &str) -> Res
         return Ok(text.clone());
     }
     if let Some(path) = file {
-        return crate::batch::read_regular_capped(path, 1024 * 1024);
+        return crate::batch::read_regular_capped(path, 1024 * 1024).map_err(Error::from);
     }
 
     Err(Error::Input(format!(

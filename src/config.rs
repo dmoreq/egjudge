@@ -104,6 +104,16 @@ impl EncoderConfig {
     }
 }
 
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct TaskPrefixes {
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub query: String,
+    #[serde(default)]
+    pub memory: String,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct LazyMeta {
     pub checkpoint: String,
@@ -113,6 +123,12 @@ pub struct LazyMeta {
     /// `cls` or `mean` pooling for the bi-encoder path.
     #[serde(default)]
     pub pooling: Option<String>,
+    /// Optional task-specific prefixes for multi-task v4 checkpoints.
+    #[serde(default)]
+    pub task_prefixes: TaskPrefixes,
+    /// Optional Matryoshka truncation dimensions supported by this checkpoint.
+    #[serde(default)]
+    pub matryoshka_dims: Vec<usize>,
 }
 
 #[derive(Debug, Clone)]

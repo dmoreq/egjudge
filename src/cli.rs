@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use engram_judge_core::veto::VetoMode;
 
 use crate::device::DevicePreference;
 
@@ -17,6 +18,24 @@ impl WeightDtype {
         match self {
             Self::F32 => candle_core::DType::F32,
             Self::F16 => candle_core::DType::F16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliVetoMode {
+    Off,
+    #[default]
+    SingleSite,
+    Structural,
+}
+
+impl From<CliVetoMode> for VetoMode {
+    fn from(value: CliVetoMode) -> Self {
+        match value {
+            CliVetoMode::Off => VetoMode::Off,
+            CliVetoMode::SingleSite => VetoMode::SingleSite,
+            CliVetoMode::Structural => VetoMode::Structural,
         }
     }
 }
@@ -75,6 +94,12 @@ pub enum Command {
         /// Token cap per side (defaults to language config or 512)
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
+        /// Disable deterministic behavioral veto (run raw P1 cosine * syntax_factor)
+        #[arg(long)]
+        no_veto: bool,
+        /// Deterministic behavioral veto mode
+        #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
+        veto_mode: CliVetoMode,
     },
     /// Print the pooled, L2-normalised embedding of one text or an NDJSON --stdin batch
     Embed {
@@ -103,6 +128,12 @@ pub enum Command {
         /// Preload the served language and run one forward pass before reading stdin
         #[arg(long)]
         warmup: bool,
+        /// Disable deterministic behavioral veto (run raw P1 cosine * syntax_factor)
+        #[arg(long)]
+        no_veto: bool,
+        /// Deterministic behavioral veto mode
+        #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
+        veto_mode: CliVetoMode,
     },
     /// List installed languages, their checkpoints and thresholds
     Languages,

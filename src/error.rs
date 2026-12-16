@@ -61,3 +61,13 @@ impl From<tokenizers::Error> for Error {
         Error::Model(format!("tokenizer: {value}"))
     }
 }
+
+impl From<engram_judge_core::CoreError> for Error {
+    fn from(value: engram_judge_core::CoreError) -> Self {
+        match value {
+            engram_judge_core::CoreError::Input(m) => Error::Input(m),
+            engram_judge_core::CoreError::Model(m) => Error::Model(m),
+            engram_judge_core::CoreError::Io(m) => Error::Io(m),
+        }
+    }
+}

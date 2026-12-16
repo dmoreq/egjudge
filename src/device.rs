@@ -4,8 +4,10 @@ use candle_core::Device;
 
 use crate::error::{Error, Result};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub enum DevicePreference {
+    #[default]
     Auto,
     Cpu,
     Metal,
