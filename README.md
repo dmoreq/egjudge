@@ -2,13 +2,48 @@
   <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
 </p>
 
-Offline semantic judge for `engram`'s gray-zone code similarity and embedding tasks. Single native Rust binary (`eg-judge`), zero network, zero background daemons, zero Python at runtime.
+<p align="center">
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg" alt="License" /></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/rust-1.90%2B-orange.svg" alt="Rust 1.90+" /></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/runtime-100%25%20offline-success.svg" alt="100% Offline" /></a>
+  <a href="docs/usage.md"><img src="https://img.shields.io/badge/device-Metal%20%7C%20CPU-0EA5E9.svg" alt="Metal | CPU" /></a>
+</p>
+
+<p align="center">
+  <strong>Offline semantic judge for <code>engram</code>'s gray-zone code similarity and embedding tasks.</strong><br/>
+  Single native Rust binary (<code>eg-judge</code>) &middot; Zero network &middot; Zero background daemons &middot; Zero Python at runtime
+</p>
+
+<p align="center">
+  <a href="#benchmark-results">Benchmarks</a> &middot;
+  <a href="#evolution--architecture">Architecture</a> &middot;
+  <a href="#quick-start">Quick Start</a> &middot;
+  <a href="#documentation">Documentation</a>
+</p>
 
 ---
 
-## Benchmark Results (`v3` INT8 vs `v2` vs Kaggle LLMs)
+| Frontier Accuracy (`0.995–1.000` F1) | Sub-5ms Local Inference (`0.9–4.8 ms`) | Zero API Cost (`$0.00` · `27.2 MB`) |
+|---|---|---|
+| Matches `Claude Sonnet 5` and `Gemini 3 Flash` on frozen Track A (`408` Py/Rs pairs) and TypeScript holdout (`0.995` F1). | Apple M3 Metal acceleration with persistent NDJSON `serve` pipe and deterministic single-site behavioral veto. | Compact per-row INT8 Safetensors checkpoints run 100% offline with zero external tokens or rate limits. |
 
-Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` pairs: `319` Python, `89` Rust) and a `200`-pair TypeScript holdout. `P1 = cosine * syntax_factor`; `Hybrid = P1 + deterministic single-site veto`.
+---
+
+## Benchmark Results
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/bench-pareto-dark.svg" />
+    <img src="assets/bench-pareto-light.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  </picture>
+</p>
+
+- **`350–900×` lower latency than cloud LLMs**: `0.9–4.8 ms` (`Hybrid v3` on Metal) vs `828–2,990 ms` API calls, at **`$0.00 / 1k`**.
+- **Perfect near-miss clone precision (`S4 = 1.000`)**: Deterministic single-site veto lifts `S4` from `0.667` -> `1.000` (Python) and `0.545` -> `1.000` (Rust).
+- **Compact & cross-language**: `27.2 MB` per-row INT8 checkpoints across Python (`0.995` F1), Rust (`1.000` F1), and TypeScript (`0.995` holdout F1, `8.7 ms`).
+
+<details>
+<summary>Full 10-arm benchmark matrix (Track A 408 pairs + TypeScript 200-pair holdout)</summary>
 
 | Arm | Lang | `S1` Semantic F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Disk | Cost / 1k |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -23,7 +58,19 @@ Measured on Apple M3 Metal against the zero-leakage frozen Track A suite (`408` 
 | `google/gemini-3-flash-preview` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `855 / 828 ms` | API | `$0.13` |
 | `openai/gpt-5.4-nano` | Py / Rs | `0.990` / `0.983` | `0.963` / `0.923` | `1.000` / `1.000` | `1,063 / 946 ms` | API | `$0.06` |
 
-- **Key takeaway**: `Hybrid v3` matches frontier LLMs (`0.995–1.000` F1) at **`~350–900×` lower latency** (`0.9–4.8 ms`) and **`$0.00`**, using `27.2 MB` per-row INT8 checkpoints.
+</details>
+
+---
+
+## Evolution & Architecture
+
+<p align="center">
+  <img src="assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 owl-int4 to v3" />
+</p>
+
+<p align="center">
+  <img src="assets/architecture-pipeline.svg" width="100%" alt="engram-judge offline inference architecture pipeline" />
+</p>
 
 ---
 
@@ -45,9 +92,18 @@ eg-judge similarity --language rust \
 
 ## Documentation
 
-- **CLI, `serve` Pipe, `--stdin` Batch & Calibration Guide**: [docs/usage.md](docs/usage.md)
-- **`v3` INT8 Benchmark Report**: [docs/reports/2026-12-16_v3-benchmark-report.md](docs/reports/2026-12-16_v3-benchmark-report.md)
-- **Head-to-Head Kaggle LLM Report**: [docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md](docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md)
-- **Model Engineering Playbook**: [docs/reports/2026-12-14_model-engineering-playbook.md](docs/reports/2026-12-14_model-engineering-playbook.md)
-- **Model Cards**: [Python 6L](docs/models/python-6l.md) | [Rust 6L](docs/models/rust-6l.md)
-- **Offline Evaluation Suite**: [bench/README.md](bench/README.md)
+| Guide / Report | Details |
+|---|---|
+| **[Documentation Index](docs/README.md)** | Full map of guides, model cards, and reports. |
+| **[Usage Guide](docs/usage.md)** | CLI, `serve` NDJSON pipe, `--stdin` batch, and calibration. |
+| **[`v3` INT8 Benchmark Report](docs/reports/2026-12-16_v3-benchmark-report.md)** | Frozen Track A + TypeScript holdout evaluation. |
+| **[Head-to-Head Kaggle LLM Report](docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md)** | Comparison vs frontier cloud LLMs. |
+| **[Model Engineering Playbook](docs/reports/2026-12-14_model-engineering-playbook.md)** | Dataset curation, quantization, and calibration workflow. |
+| **[Model Cards](docs/models/python-6l.md)** | [Python 6L](docs/models/python-6l.md) · [Rust 6L](docs/models/rust-6l.md) · [TypeScript 6L](docs/models/typescript-6l.md) |
+| **[Policies & Changelog](CHANGELOG.md)** | [Changelog](CHANGELOG.md) · [Bench Suite](bench/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) |
+
+---
+
+## License
+
+Dual-licensed under [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT) at your option.

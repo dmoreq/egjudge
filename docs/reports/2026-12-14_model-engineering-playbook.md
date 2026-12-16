@@ -10,13 +10,17 @@
 
 ## TL;DR
 
-`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer (`6l`) per-row INT8 bi-encoders (`engram/python-6l` v2: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`).
+`engram-judge` evolved from a monolithic 12-layer Java INT4 bi-encoder (`owl-int4`: `85.4 MB` disk, `133.0 ms` p50, `708–1579 MB` RSS) to a per-language registry of 6-layer (`6l`) per-row INT8 bi-encoders (`engram/python-6l` v2: `27.93 MB`, `10.0 ms` p50, `124.8 MB` RSS, `1.000` AUC / `1.000` F1 on `bench/`; `engram/rust-6l` v2: `27.93 MB`, `5.35 ms` p50 Metal S1, `118.8 MB` RSS, `1.000` AUC / `0.966` F1 on `bench/`). For `v1.1.7` (`v3` checkpoints, `embed_cache`, and batched forward pass), see [`2026-12-16_v3-benchmark-report.md`](2026-12-16_v3-benchmark-report.md).
 
 Three engineering levers drove the outcome: isolating training per language, fixing length-confounded evaluation plus context-window truncation (`+0.2939` Rust AUC), and pairing batched Metal sliding-window SDPA with lazy on-device INT8 embedding dequantisation.
 
 ---
 
 ## 1. Cross-Arm Evolution Summary
+
+<p align="center">
+  <img src="../../assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 to v3" />
+</p>
 
 ### 1.1 Shipped Runtime Protocol (`P1`, Apple M3 Metal, Batch 1)
 
@@ -39,6 +43,9 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 
 ### 1.2 Historical Development Protocol (`P2` / Multilingual Era)
 
+<details>
+<summary>Expand historical P2 &amp; multilingual study table (7 rows)</summary>
+
 `P2` results below are strictly separated from `P1` because they include a typed operator/literal veto (`engram` pre-filter) or superseded multilingual slices.
 
 | Checkpoint / Arm | Precision | Python S1 F1 (AUC) | Python S4 F1 (AUC) | Rust S4 F1 (AUC) | p50 Metal | Peak RSS | Disk | Status |
@@ -50,6 +57,8 @@ Slices: Python `s1_multilang` Python subset (`n=200`, `--max-len 512`, `t=0.52`)
 | `blink-code-16M` (static) | INT8 | `0.7647`–`0.8009` | — | — (`0.16`–`0.31`) | `not measured` | `not measured` | `62.6 MB` | Closed (order-blind) |
 | `Qwen3-Embedding-0.6B` (ref) | F16 | `0.9697` (`0.9975`) | — (`0.4522`) | `0.7778` (`0.4237`) | `87.9 ms` (T4) | `not measured` | `not measured` | Reference ceiling |
 | `jina-code-embeddings-0.5b` | F16 | `not measured` | `not measured` | Rust S1 `0.9612` (`0.9931`) | `not measured` | `not measured` | `not measured` | Rejected (`cc-by-nc-4.0`) |
+
+</details>
 
 ---
 
@@ -146,11 +155,16 @@ Pooled bi-encoder vectors compress away single-operator or single-literal differ
 
 ## 6. Engineering Gotchas & Retractions Archive
 
+<details>
+<summary>Expand historical engineering gotchas &amp; retractions (5 items)</summary>
+
 1. **`ettin-encoder-32m` `model.` prefix trap**: `pytorch_model.bin` nests weights under `model.*` (`62/66` tensors). Loading with `strict=False` silently leaves the encoder randomly initialised (`S1 AUC 0.51`, `S4-ctrl 0.97` from random-projection collisions). Always strip `model.` and assert zero missing `embeddings.*`/`layers.*`/`final_norm.*` keys.
 2. **Baked-in `tokenizer.json` truncation cap**: HF `tokenizer.json` can carry `"truncation": {"max_length": 1024}` (or `256` on `python-6l`). Rust `tokenizers::Tokenizer::encode()` honours the file's truncation even when `--max-len 2048` is passed, which silently depressed Rust test AUC (`0.9420 -> 0.8828`) until stripped at export.
 3. **`--stdin` chunk-local indexing**: `eg-judge --stdin` numbers `"index"` from `0` per process invocation. Batch harnesses splitting payloads at the `1 MiB` stdin cap must map `verdict["index"]` against the chunk slice, never the global list.
 4. **Static embedding benchmark flaws (closed)**: Early `blink` scripts logged ms/text as ms/pair (`0.029 ms`), measured Python `RUSAGE_SELF` (`275.5 MB`) against Rust binary RSS, and built non-directional bigrams.
 5. **Retracted Wave 1 latency impossibility claim**: Wave 1 initially concluded `p50 <= 45 ms` was impossible on Apple M3 for 6L Rust (`84.7 ms`). That claim was formally retracted in Wave 2 after batched `ChunkedSwa`, fused RoPE, and split GeGLU reached `40.5 ms` (`41.4 ms` INT8).
+
+</details>
 
 ---
 

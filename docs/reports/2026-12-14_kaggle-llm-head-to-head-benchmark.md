@@ -40,6 +40,9 @@ Every row below is measured; unmeasured cells say `n/a`.
 
 ## Comparison matrix (protocol label in the arm name)
 
+<details>
+<summary>Expand full 54-row Track A comparison matrix (v1.1.5)</summary>
+
 | Arm | Lang | Slice | n | F1 | AUC | MCC | P | R | p50 ms | p95 ms | parse err | $/1k |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | eg-judge-cpu | python | s1_semantic | 100 | 0.662 | 0.824 | 0.096 | 0.517 | 0.920 | 24.0 | 61.8 | 0.0% | 0.00 |
@@ -97,7 +100,12 @@ Every row below is measured; unmeasured cells say `n/a`.
 | llm:openai/gpt-oss-120b | rust | s4_near_miss | 20 | 0.923 | 0.941 | 0.892 | 0.857 | 1.000 | 659.6 | 1196.5 | 0.0% | 0.06 |
 | llm:openai/gpt-oss-120b | rust | s5_boilerplate | 13 | 1.000 | 0.613 | 1.000 | 1.000 | 1.000 | 539.5 | 746.8 | 0.0% | 0.06 |
 
+</details>
+
 ## Paired deltas vs `eg-judge-metal`
+
+<details>
+<summary>Expand paired deltas, 95% bootstrap CIs, and Holm-adjusted p-values (48 rows)</summary>
 
 | Arm | Lang | Slice | ΔF1 pp (95% CI) | ΔAUC (95% CI) | McNemar b/c | p (Holm) |
 |---|---|---|---|---|---|---|
@@ -149,6 +157,8 @@ Every row below is measured; unmeasured cells say `n/a`.
 | llm:openai/gpt-oss-120b | rust | s1_semantic | +8.36 [+8.4, +40.0] | -0.773 [-0.773, -0.486] | 16/1 | 0.007416 |
 | llm:openai/gpt-oss-120b | rust | s4_near_miss | +15.79 [+15.8, +69.2] | +0.433 [+0.433, +1.000] | 13/0 | 0.007324 |
 | llm:openai/gpt-oss-120b | rust | s5_boilerplate | +14.29 [+14.3, +69.2] | -0.643 [-0.643, -0.167] | 6/0 | 0.6562 |
+
+</details>
 
 ## Symmetry (order-swap flip rate) and repeatability
 
