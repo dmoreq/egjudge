@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" role="img" aria-label="engram-judge offline inference architecture pipeline">
+  <title>engram-judge Offline Inference Architecture</title>
+  <defs>
+    <pattern id="dot-grid-arch" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1.15" fill="#30363D" opacity="0.45"/>
+    </pattern>
+    <clipPath id="card-clip-arch">
+      <rect x="16" y="16" width="1168" height="228" rx="14"/>
+    </clipPath>
+    <marker id="arrow-arch" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6E7681"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B"/>
+    </marker>
+  </defs>
+
+  <!-- Porcelain card -->
+  <rect x="1" y="1" width="1198" height="258" rx="20" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
+  <rect x="16" y="16" width="1168" height="228" fill="url(#dot-grid-arch)" clip-path="url(#card-clip-arch)"/>
+
+  <!-- Header -->
+  <text x="48" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="18" font-weight="700" fill="#F0F6FC">Offline Single-Binary Pipeline (Zero Network · Zero Python · Zero Disk Writes)</text>
+
+  <!-- Step 1: Input -->
+  <g transform="translate(48, 76)">
+    <rect x="0" y="0" width="184" height="122" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.4"/>
+    <text x="16" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#8B949E">01 INPUT</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">CLI / serve</text>
+    <text x="16" y="78" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">similarity | embed</text>
+    <text x="16" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">--stdin | NDJSON pipe</text>
+  </g>
+
+  <line x1="234" y1="137" x2="268" y2="137" stroke="#6E7681" stroke-width="2" marker-end="url(#arrow-arch)"/>
+
+  <!-- Step 2: Registry -->
+  <g transform="translate(272, 76)">
+    <rect x="0" y="0" width="194" height="122" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.4"/>
+    <text x="16" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#8B949E">02 REGISTRY</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">index.json</text>
+    <text x="16" y="78" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">Py 512 | Rs 2048 | TS 1024</text>
+    <text x="16" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">LRU max_loaded=2</text>
+  </g>
+
+  <line x1="468" y1="137" x2="502" y2="137" stroke="#6E7681" stroke-width="2" marker-end="url(#arrow-arch)"/>
+
+  <!-- Step 3: EmbedCache -->
+  <g transform="translate(506, 76)">
+    <rect x="0" y="0" width="184" height="122" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.4"/>
+    <text x="16" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#8B949E">03 CACHE</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">EmbedCache</text>
+    <text x="16" y="78" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">512-slot FNV-1a LRU</text>
+    <text x="16" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">Hit skips forward</text>
+  </g>
+
+  <line x1="692" y1="137" x2="726" y2="137" stroke="#F59E0B" stroke-width="2" marker-end="url(#arrow-amber)"/>
+
+  <!-- Step 4: ModernBERT Engine (Highlighted) -->
+  <g transform="translate(730, 76)">
+    <rect x="0" y="0" width="214" height="122" rx="12" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.8"/>
+    <text x="16" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#FCD34D">04 ENCODER (27.2 MB)</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#78350F">ModernBERT 6L</text>
+    <text x="16" y="78" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#FCD34D">Per-row INT8 lazy dequant</text>
+    <text x="16" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#FCD34D">Batched Metal SWA SDPA</text>
+  </g>
+
+  <line x1="946" y1="137" x2="980" y2="137" stroke="#F59E0B" stroke-width="2" marker-end="url(#arrow-amber)"/>
+
+  <!-- Step 5: Verdict -->
+  <g transform="translate(984, 76)">
+    <rect x="0" y="0" width="168" height="122" rx="12" fill="#161B22" stroke="#30363D" stroke-width="1.4"/>
+    <text x="16" y="28" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="#8B949E">05 VERDICT</text>
+    <text x="16" y="54" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif" font-size="15" font-weight="700" fill="#F0F6FC">JSON Line</text>
+    <text x="16" y="78" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#8B949E">cos * syntax_factor</text>
+    <text x="16" y="98" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" font-weight="700" fill="#FCD34D">0.9-2.7 ms | $0</text>
+  </g>
+
+  <!-- Footer note -->
+  <text x="48" y="226" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" fill="#8B949E">Rust 1.90 · Candle 0.11 (Metal/CPU) · Zero unsafe · Exit codes: 0 ok | 1 input | 2 CLI | 6 model/IO</text>
+</svg>
