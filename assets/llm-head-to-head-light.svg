@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="engram-judge vs frontier LLMs head-to-head">
+  <title>engram-judge — Head-to-Head vs Frontier Cloud LLMs</title>
+  <rect x="1" y="1" width="1198" height="358" rx="16" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+  <text x="36" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#0F172A">Head-to-Head: Hybrid v3 vs Frontier Cloud LLMs</text>
+  <text x="36" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#475569">Mean Python/Rust F1 across S1 Semantic Clones and S4 Near-Miss Mutants (Track A)</text>
+  <text x="260" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#64748B">S1 SEMANTIC F1</text>
+  <text x="560" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#64748B">S4 NEAR-MISS F1</text>
+  <text x="875" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#64748B">p50 LATENCY · COST / 1K</text>
+  <text x="36" y="129" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Hybrid v3 (Metal+veto)</text>
+  <rect x="260" y="114" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="260" y="114" width="239.5" height="18" rx="4" fill="#0EA5E9"/>
+  <text x="508" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#0F172A">0.998</text>
+  <rect x="560" y="114" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="560" y="114" width="240.0" height="18" rx="4" fill="#0EA5E9"/>
+  <text x="808" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#0F172A">1.000</text>
+  <text x="875" y="128" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" fill="#0EA5E9">0.9–4.8 ms · $0.00</text>
+  <text x="36" y="173" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1E293B">claude-sonnet-5</text>
+  <rect x="260" y="158" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="260" y="158" width="238.1" height="18" rx="4" fill="#94A3B8"/>
+  <text x="508" y="172" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.992</text>
+  <rect x="560" y="158" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="560" y="158" width="240.0" height="18" rx="4" fill="#94A3B8"/>
+  <text x="808" y="172" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">1.000</text>
+  <text x="875" y="172" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400" fill="#64748B">899–906 ms · $0.45</text>
+  <text x="36" y="217" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1E293B">gemini-3-flash-preview</text>
+  <rect x="260" y="202" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="260" y="202" width="238.1" height="18" rx="4" fill="#94A3B8"/>
+  <text x="508" y="216" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.992</text>
+  <rect x="560" y="202" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="560" y="202" width="240.0" height="18" rx="4" fill="#94A3B8"/>
+  <text x="808" y="216" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">1.000</text>
+  <text x="875" y="216" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400" fill="#64748B">828–855 ms · $0.13</text>
+  <text x="36" y="261" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1E293B">gpt-5.4-nano</text>
+  <rect x="260" y="246" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="260" y="246" width="236.9" height="18" rx="4" fill="#94A3B8"/>
+  <text x="508" y="260" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.987</text>
+  <rect x="560" y="246" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="560" y="246" width="226.3" height="18" rx="4" fill="#94A3B8"/>
+  <text x="808" y="260" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.943</text>
+  <text x="875" y="260" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400" fill="#64748B">946–1,063 ms · $0.06</text>
+  <text x="36" y="305" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="400" fill="#1E293B">granite-4.0-h-small</text>
+  <rect x="260" y="290" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="260" y="290" width="215.5" height="18" rx="4" fill="#94A3B8"/>
+  <text x="508" y="304" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.898</text>
+  <rect x="560" y="290" width="240" height="18" rx="4" fill="#E2E8F0"/>
+  <rect x="560" y="290" width="163.2" height="18" rx="4" fill="#94A3B8"/>
+  <text x="808" y="304" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" fill="#1E293B">0.680</text>
+  <text x="875" y="304" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="400" fill="#64748B">2,429–2,990 ms · ~$0</text>
+</svg>

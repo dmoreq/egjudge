@@ -96,11 +96,18 @@ eg-judge similarity --language rust \
 |---|---|
 | **[Documentation Index](docs/README.md)** | Full map of guides, model cards, and reports. |
 | **[Usage Guide](docs/usage.md)** | CLI, `serve` NDJSON pipe, `--stdin` batch, and calibration. |
-| **[`v3` INT8 Benchmark Report](docs/reports/2026-12-16_v3-benchmark-report.md)** | Frozen Track A + TypeScript holdout evaluation. |
-| **[Head-to-Head Kaggle LLM Report](docs/reports/2026-12-14_kaggle-llm-head-to-head-benchmark.md)** | Comparison vs frontier cloud LLMs. |
-| **[Model Engineering Playbook](docs/reports/2026-12-14_model-engineering-playbook.md)** | Dataset curation, quantization, and calibration workflow. |
+| **[`v3` INT8 Benchmark Report](docs/reports/v3-benchmark-report.md)** | Frozen Track A + TypeScript holdout evaluation. |
+| **[Head-to-Head Kaggle LLM Report](docs/reports/llm-head-to-head-benchmark.md)** | Comparison vs frontier cloud LLMs. |
+| **[Model Engineering Playbook](docs/reports/model-engineering-playbook.md)** | Dataset curation, quantization, and calibration workflow. |
 | **[Model Cards](docs/models/python-6l.md)** | [Python 6L](docs/models/python-6l.md) · [Rust 6L](docs/models/rust-6l.md) · [TypeScript 6L](docs/models/typescript-6l.md) |
 | **[Policies & Changelog](CHANGELOG.md)** | [Changelog](CHANGELOG.md) · [Bench Suite](bench/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) |
+
+---
+
+## Research & Foundations
+
+- **ModernBERT (`ettin-encoder-32m`)**: Distilled via Block-Influence layer selection into 6-layer per-language INT8 bi-encoders (`27.2 MB` per language).
+- **RepoReuse ([arXiv:2609.35357](https://arxiv.org/abs/2609.35357)) & BigCloneBench**: Motivates gray-zone semantic clone arbitration paired with deterministic single-site behavioral veto (`S4 = 1.000`).
 
 ---
 

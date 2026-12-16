@@ -6,6 +6,16 @@
 - Hardware: Apple M3 (Metal + CPU), `eg-judge` 1.1.5 release build
 - Suite: `bench/` (see `bench/README.md`), pinned corpora, mechanical ground truth
 
+> [!IMPORTANT]
+> **TL;DR**: `Hybrid v3` matches frontier cloud LLMs (`0.995–1.000` `S1` F1, `1.000` `S4` F1) at **`0.9–4.8 ms` p50** (`350–900×` faster than `828–2,990 ms` API calls) and **`$0.00 / 1k`**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/llm-head-to-head-dark.svg" />
+    <img src="../../assets/llm-head-to-head-light.svg" width="100%" alt="Hybrid v3 vs frontier cloud LLMs S1 and S4 F1" />
+  </picture>
+</p>
+
 ## 1. Suite
 
 | Slice | Python pairs | Rust pairs | Ground truth |

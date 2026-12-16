@@ -18,6 +18,13 @@ Offline-first 6-layer ModernBERT bi-encoder for TypeScript and JavaScript duplic
 
 ## Model Details
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/model-compression-dark.svg" />
+    <img src="../../assets/model-compression-light.svg" width="100%" alt="Checkpoint compression and speedup from v1 to v3" />
+  </picture>
+</p>
+
 | Property | Value |
 | :--- | :--- |
 | Architecture | ModernBERT bi-encoder, 6 layers (`6l`, BI-selected `[0, 1, 3, 6, 8, 9]`, `26.9M` params), 384 hidden, 6 heads, mean pooling |

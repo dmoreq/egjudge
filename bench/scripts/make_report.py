@@ -94,7 +94,7 @@ signatures are rare in `clap`/`ripgrep`, so the Rust slices are smaller and thei
 confidence intervals wider. Intervals are cluster-bootstrapped over `source_id`,
 so a source reused by several family rewrites contributes one cluster.
 """
-    out = DOCS / "2026-12-14_kaggle-llm-head-to-head-benchmark.md"
+    out = DOCS / "llm-head-to-head-benchmark.md"
     out.write_text(doc, encoding="utf-8")
     print(f"wrote {out}")
     return 0
