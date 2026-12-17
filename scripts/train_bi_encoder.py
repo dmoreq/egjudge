@@ -40,7 +40,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 import sys
 import time
@@ -70,6 +69,7 @@ ARMS = {
     "opt3": {"dual_view": False, "header": True, "max_len": 512},
     "opt4": {"dual_view": True, "header": True, "max_len": 512},
     "opt5": {"dual_view": False, "header": False, "max_len": 1024},
+    "v4_multitask_mrl": {"dual_view": False, "header": False, "max_len": 1024, "mrl": True},
 }
 
 
@@ -108,6 +108,7 @@ def load_pairs(path: Path, language: str = "python") -> list[dict]:
         if row.get("language") not in (None, language):
             continue
         rows.append({"a": row["text_a"], "b": row["text_b"], "label": int(row["label"]),
+                     "task": row.get("task", "code"),
                      "slice": row.get("slice", ""), "source_id": row.get("source_id", ""),
                      "language": row.get("language", language)})
     return rows
@@ -297,7 +298,7 @@ def main() -> int:
     parser.add_argument("--train", required=True)
     parser.add_argument("--dev", default="")
     parser.add_argument("--out-dir", required=True)
-    parser.add_argument("--language", choices=["python", "rust"], default="python")
+    parser.add_argument("--language", choices=["python", "rust", "typescript"], default="python")
     parser.add_argument("--arm", choices=sorted(ARMS), default="opt0")
     parser.add_argument("--layers", type=int, default=6)
     parser.add_argument("--teacher-steps", type=int, default=800)
@@ -340,6 +341,15 @@ def main() -> int:
     dev_rows = load_pairs(Path(args.dev), language=args.language) if args.dev else []
     log(f"arm={args.arm} max_len={max_len} train={len(train_rows)} holdout={len(holdout)} "
         f"dev={len(dev_rows)} positives={sum(r['label'] for r in train_rows)}")
+
+    if arm.get("mrl"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from train_mrl import run_mrl_training
+
+        return run_mrl_training(
+            args, teacher, tokenizer, train_rows, holdout, dev_rows,
+            max_len, amp, amp_dtype, block_influence, select_layers, build_student, encode,
+        )
 
     def view(texts: list[str], language: str) -> list[str]:
         """Apply the arm's serving-time prefix (Opt-3/Opt-4 header dropout)."""

@@ -12,6 +12,7 @@ sys.path.insert(0, str(REPO / "bench" / "scripts"))
 
 from late_fusion import FEATURES, features  # noqa: E402
 from train_bi_encoder import alpha_rename, select_layers  # noqa: E402
+from train_mrl import apply_task_prefix  # noqa: E402
 
 
 def test_select_layers_keeps_highest_influence() -> None:
@@ -48,11 +49,18 @@ def test_late_fusion_drop_features() -> None:
     assert dropped[0] == full[0] == 0.8
 
 
+def test_mrl_task_prefixes() -> None:
+    assert apply_task_prefix("code", "def a(): pass", "def b(): pass") == ("def a(): pass", "def b(): pass")
+    assert apply_task_prefix("nl_code", "find user", "def find_user(): pass") == ("query: find user", "def find_user(): pass")
+    assert apply_task_prefix("nl_memory", "db lock", "use WAL") == ("query: db lock", "memory: use WAL")
+
+
 def main() -> int:
     test_select_layers_keeps_highest_influence()
     test_alpha_rename_on_raw_vs_header()
     test_late_fusion_drop_features()
-    print("all 3 train/fusion helper tests pass")
+    test_mrl_task_prefixes()
+    print("all 4 train/fusion helper tests pass")
     return 0
 
 

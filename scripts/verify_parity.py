@@ -23,8 +23,12 @@ try:
     import torch
     from safetensors.torch import load_file
     from transformers import AutoConfig, AutoModel, AutoTokenizer, PreTrainedTokenizerFast
-except ImportError as exc:  # pragma: no cover - the checker runs from a prepared venv
-    sys.exit(f"verify_parity.py needs torch, safetensors and transformers: {exc}")
+    _IMPORT_ERR: Exception | None = None
+except ImportError as exc:  # pragma: no cover - --ref-json runs without torch
+    torch = None  # type: ignore[assignment]
+    load_file = None  # type: ignore[assignment]
+    AutoConfig = AutoModel = AutoTokenizer = PreTrainedTokenizerFast = None  # type: ignore[assignment]
+    _IMPORT_ERR = exc
 
 
 def load_reference(checkpoint: Path):
@@ -80,8 +84,10 @@ def rust_embeddings(registry: Path, language: str, dtype: str, texts: list[str],
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reference", required=True, help="FP32 checkpoint directory (PyTorch side)")
-    parser.add_argument("--registry", required=True, help="model registry root served by eg-judge")
+    parser.add_argument("--reference", default="", help="FP32 checkpoint directory (PyTorch side)")
+    parser.add_argument("--registry", default="", help="model registry root served by eg-judge")
+    parser.add_argument("--export-ref", default="", help="export PyTorch reference embeddings JSON and exit")
+    parser.add_argument("--ref-json", default="", help="pre-exported reference embeddings JSON (skip PyTorch)")
     parser.add_argument("--language", default="python")
     parser.add_argument("--dtype", default="f16")
     parser.add_argument("--max-len", type=int, default=512)
@@ -92,23 +98,52 @@ def main() -> int:
     parser.add_argument("--out", default="")
     args = parser.parse_args()
 
+    if args.export_ref:
+        if _IMPORT_ERR is not None:
+            sys.exit(f"verify_parity.py --export-ref needs torch, safetensors and transformers: {_IMPORT_ERR}")
+        if args.dataset:
+            rows = [json.loads(line) for line in Path(args.dataset).read_text(encoding="utf-8").splitlines() if line.strip()]
+            texts = [row["text_a"] for row in rows][: args.samples]
+        else:
+            texts = [
+                "def add(a, b):\n    return a + b\n",
+                "def clamp(value, low, high):\n    if value < low:\n        return low\n    return value\n",
+            ][: args.samples]
+        refs = torch_embeddings(Path(args.reference or args.export_ref), texts, args.max_len)
+        payload = {"max_len": args.max_len, "texts": texts, "embeddings": refs}
+        out_p = Path(args.out or "parity_ref.json")
+        out_p.write_text(json.dumps(payload), encoding="utf-8")
+        print(f"Exported {len(refs)} reference embeddings to {out_p}")
+        return 0
+
     binary = args.bin
     if not binary:
         rel = Path(__file__).resolve().parents[1] / "target" / "release" / "eg-judge"
         binary = str(rel) if rel.is_file() else "eg-judge"
 
-    if args.dataset:
-        rows = [json.loads(line) for line in Path(args.dataset).read_text(encoding="utf-8").splitlines() if line.strip()]
-        texts = [row["text_a"] for row in rows][: args.samples]
+    if args.ref_json:
+        blob = json.loads(Path(args.ref_json).read_text(encoding="utf-8"))
+        texts = blob["texts"]
+        reference = blob["embeddings"]
+        max_len = int(blob.get("max_len", args.max_len))
     else:
-        texts = [
-            "def add(a, b):\n    return a + b\n",
-            "def clamp(value, low, high):\n    if value < low:\n        return low\n    return value\n",
-            "class Cache:\n    def __init__(self):\n        self.items = {}\n",
-        ][: args.samples]
+        if _IMPORT_ERR is not None:
+            sys.exit(f"verify_parity.py needs torch, safetensors and transformers (or --ref-json): {_IMPORT_ERR}")
+        if args.dataset:
+            rows = [json.loads(line) for line in Path(args.dataset).read_text(encoding="utf-8").splitlines() if line.strip()]
+            texts = [row["text_a"] for row in rows][: args.samples]
+        else:
+            texts = [
+                "def add(a, b):\n    return a + b\n",
+                "def clamp(value, low, high):\n    if value < low:\n        return low\n    return value\n",
+                "class Cache:\n    def __init__(self):\n        self.items = {}\n",
+            ][: args.samples]
+        max_len = args.max_len
+        reference = torch_embeddings(Path(args.reference), texts, max_len)
 
-    reference = torch_embeddings(Path(args.reference), texts, args.max_len)
-    runtime = rust_embeddings(Path(args.registry), args.language, args.dtype, texts, args.max_len, binary)
+    if not args.registry:
+        raise SystemExit("--registry is required unless --export-ref is set")
+    runtime = rust_embeddings(Path(args.registry), args.language, args.dtype, texts, max_len, binary)
     if len(reference) != len(runtime):
         raise SystemExit(f"row count mismatch: torch {len(reference)} vs rust {len(runtime)}")
     if not reference or not reference[0]:
