@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <strong>Offline semantic judge for <code>engram</code>'s gray-zone code similarity and embedding tasks.</strong><br/>
-  Single native Rust binary (<code>eg-judge</code>) &middot; Zero network &middot; Zero background daemons &middot; Zero Python at runtime
+  <strong>Offline semantic judge &amp; multi-task Matryoshka encoder for <code>engram</code>.</strong><br/>
+  In-process Rust library (<code>engram-judge-core</code> + <code>engram-judge::JudgeEngine</code>) &amp; standalone CLI (<code>eg-judge</code>) &middot; Zero network &middot; Zero Python at runtime
 </p>
 
 <p align="center">

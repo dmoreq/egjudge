@@ -1,38 +1,41 @@
 //! Language registry: one checkpoint per source language.
-//!
-//! `engram-judge` ships a model per language. A registry root holds an `index.json` that names the
-//! default language and maps each language to its checkpoint directory and decision threshold:
-//!
-//! ```json
-//! {"schema": 1, "default": "python",
-//!  "languages": {"python": {"dir": "python", "checkpoint": "python-6l", "threshold": 0.52}}}
-//! ```
-//!
-//! A root without `index.json` is still accepted: the root itself is one checkpoint and serves a
-//! single language (`python`) at the recipe threshold. That keeps `--model DIR` working for a bare
-//! checkpoint and for every existing caller.
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{Error, Result};
+use crate::error::{CoreError, Result};
+use crate::io::read_regular_capped;
+use crate::syntax::DEFAULT_BI_MAX_LEN;
 
 /// Language served when the registry has no `index.json`.
 pub const FALLBACK_LANGUAGE: &str = "python";
 
+/// Default calibrated similarity threshold for a known language.
+pub fn default_language_threshold(lang: &str) -> f32 {
+    match lang {
+        "typescript" | "javascript" => 0.65,
+        _ => 0.5,
+    }
+}
+
+/// Default bi-encoder token budget for a known language.
+pub fn default_language_max_len(lang: &str) -> usize {
+    match lang {
+        "typescript" | "javascript" => 1024,
+        _ => DEFAULT_BI_MAX_LEN,
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct LanguageSpec {
-    /// Checkpoint directory, relative to the registry root.
     pub dir: String,
-    /// Checkpoint label metadata (registry description); EmbedVerdict echoes lazy.json checkpoint.
     #[serde(default)]
     pub checkpoint: Option<String>,
-    /// Decision threshold fitted on that language's dev slice.
     #[serde(default)]
     pub threshold: Option<f32>,
-    /// Default token cap for this language when `--max-len` is omitted.
     #[serde(default)]
     pub max_len: Option<usize>,
 }
@@ -56,6 +59,7 @@ pub struct Registry {
     root: PathBuf,
     index: Index,
     has_index: bool,
+    index_stamp: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -77,12 +81,16 @@ pub struct LanguageDescription<'a> {
 }
 
 impl Registry {
+    /// Discover the model registry root from `$EG_ENGRAM_MODELS`, `~/.engram/judge/models`,
+    /// or `$EG_JUDGE_MODEL` (single-checkpoint fallback).
+    pub fn discover() -> Result<Self> {
+        let root = resolve_model_dir(None)?;
+        Self::load(&root)
+    }
+
     /// Load a registry root. Without `index.json` the root is a single checkpoint.
     pub fn load(root: &Path) -> Result<Self> {
         let path = root.join("index.json");
-        // Only a missing `index.json` means "bare checkpoint". A broken symlink, a directory, or
-        // an oversized file is a corrupt install and must fail loudly instead of silently serving
-        // the root as a bare `python` checkpoint.
         match std::fs::symlink_metadata(&path) {
             Ok(_) => {}
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
@@ -102,53 +110,89 @@ impl Registry {
                         )]),
                     },
                     has_index: false,
+                    index_stamp: "0-0".to_string(),
                 });
             }
-            Err(err) => return Err(Error::Input(format!("{}: {err}", path.display()))),
+            Err(err) => return Err(CoreError::Input(format!("{}: {err}", path.display()))),
         }
         let canon_root = std::fs::canonicalize(root)
-            .map_err(|e| Error::Input(format!("{}: {e}", root.display())))?;
-        let text = crate::batch::read_regular_capped(&path, 256 * 1024)?;
+            .map_err(|e| CoreError::Input(format!("{}: {e}", root.display())))?;
+        let text = read_regular_capped(&path, 256 * 1024)?;
         let mut index: Index = serde_json::from_str(&text)
-            .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
+            .map_err(|e| CoreError::Input(format!("{}: {e}", path.display())))?;
         validate_index(&path, &canon_root, &mut index)?;
+        let index_stamp = file_stamp(&path);
         Ok(Self {
             root: canon_root,
             index,
             has_index: true,
+            index_stamp,
         })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
     }
 
     pub fn default_language(&self) -> &str {
         self.index.default.as_deref().unwrap_or(FALLBACK_LANGUAGE)
     }
 
+    pub fn contains(&self, lang: &str) -> bool {
+        self.index.languages.contains_key(lang)
+    }
+
     /// Resolve the language to serve: the requested one, else the registry default.
     pub fn resolve(&self, requested: Option<&str>) -> Result<Language> {
         let name = requested.unwrap_or_else(|| self.default_language());
         let spec = self.index.languages.get(name).ok_or_else(|| {
-            Error::Input(format!(
+            CoreError::Input(format!(
                 "language {name:?} is not installed; available: {}",
                 self.names().join(", ")
             ))
         })?;
         let dir = if self.has_index {
             validate_relative_dir(&self.root, &spec.dir)
-                .map_err(|msg| Error::Input(format!("{name}.dir: {msg}")))?
+                .map_err(|msg| CoreError::Input(format!("{name}.dir: {msg}")))?
         } else {
             self.root.join(&spec.dir)
         };
+        let ckpt = spec.checkpoint.as_deref().unwrap_or(spec.dir.as_str());
+        let thresh = spec
+            .threshold
+            .unwrap_or_else(|| default_language_threshold(name));
+        let mlen = spec
+            .max_len
+            .unwrap_or_else(|| default_language_max_len(name));
+        let weights_stamp = file_stamp(&dir.join("model.safetensors"));
+        let lazy_stamp = file_stamp(&dir.join("lazy.json"));
+        let model_stamp = format!(
+            "{name}|{ckpt}|{thresh:.4}|{mlen}|{}|{weights_stamp}|{lazy_stamp}",
+            self.index_stamp
+        );
         Ok(Language {
             name: name.to_string(),
             dir,
             checkpoint: spec.checkpoint.clone(),
             threshold: spec.threshold,
             max_len: spec.max_len,
+            model_stamp,
         })
     }
 
     pub fn names(&self) -> Vec<String> {
         self.index.languages.keys().cloned().collect()
+    }
+
+    pub fn stamps_differ(&self, other: &Self) -> bool {
+        if self.root != other.root || self.index.languages.len() != other.index.languages.len() {
+            return true;
+        }
+        self.index.languages.keys().any(|name| {
+            let a = self.resolve(Some(name)).ok().map(|l| l.model_stamp);
+            let b = other.resolve(Some(name)).ok().map(|l| l.model_stamp);
+            a != b
+        })
     }
 
     pub fn describe(&self) -> RegistryDescription<'_> {
@@ -164,7 +208,7 @@ impl Registry {
                 threshold: spec.threshold.map(round_threshold),
                 max_len: spec
                     .max_len
-                    .unwrap_or(crate::bi_encoder::DEFAULT_BI_MAX_LEN),
+                    .unwrap_or_else(|| default_language_max_len(name.as_str())),
                 default: name.as_str() == default,
             })
             .collect();
@@ -177,32 +221,76 @@ impl Registry {
     }
 }
 
-/// Round an `f32` threshold to the 4 decimals the JSON surface publishes, so `0.61f32` prints as
-/// `0.61` instead of `0.6100000143051147`.
-pub(crate) fn round_threshold(value: f32) -> f64 {
+/// Resolve the model registry directory from explicit CLI override or environment.
+pub fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
+    if let Some(dir) = explicit {
+        return Ok(dir);
+    }
+    if let Some(dir) = env_path("EG_ENGRAM_MODELS") {
+        return Ok(dir);
+    }
+    let Ok(home) = std::env::var("HOME").map(PathBuf::from) else {
+        return env_path("EG_JUDGE_MODEL")
+            .ok_or_else(|| CoreError::Input("HOME is unset; pass --model".to_string()));
+    };
+    let default_root = home.join(".engram").join("judge").join("models");
+    if std::fs::symlink_metadata(default_root.join("index.json")).is_ok() {
+        return Ok(default_root);
+    }
+    if let Some(dir) = env_path("EG_JUDGE_MODEL") {
+        return Ok(dir);
+    }
+    Ok(default_root)
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    match std::env::var(name) {
+        Ok(value) if !value.is_empty() => Some(PathBuf::from(value)),
+        _ => None,
+    }
+}
+
+/// Round an `f32` threshold to the 4 decimals the JSON surface publishes.
+pub fn round_threshold(value: f32) -> f64 {
     (f64::from(value) * 10_000.0).round() / 10_000.0
+}
+
+fn file_stamp(path: &Path) -> String {
+    std::fs::symlink_metadata(path)
+        .ok()
+        .filter(|meta| meta.file_type().is_file())
+        .map(|meta| {
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos())
+                .unwrap_or(0);
+            format!("{}-{mtime}", meta.len())
+        })
+        .unwrap_or_else(|| "0-0".to_string())
 }
 
 fn validate_index(path: &Path, canon_root: &Path, index: &mut Index) -> Result<()> {
     if index.schema != 1 {
-        return Err(Error::Input(format!(
+        return Err(CoreError::Input(format!(
             "{}: unsupported schema {} (expected 1)",
             path.display(),
             index.schema
         )));
     }
     if index.languages.is_empty() {
-        return Err(Error::Input(format!(
+        return Err(CoreError::Input(format!(
             "{}: languages is empty",
             path.display()
         )));
     }
     for (name, spec) in &index.languages {
         validate_relative_dir(canon_root, &spec.dir)
-            .map_err(|msg| Error::Input(format!("{}: {name}.dir: {msg}", path.display())))?;
+            .map_err(|msg| CoreError::Input(format!("{}: {name}.dir: {msg}", path.display())))?;
         if let Some(threshold) = spec.threshold {
             if !(0.0..=1.0).contains(&threshold) {
-                return Err(Error::Input(format!(
+                return Err(CoreError::Input(format!(
                     "{}: {name}.threshold must be in [0, 1], got {threshold}",
                     path.display()
                 )));
@@ -218,7 +306,7 @@ fn validate_index(path: &Path, canon_root: &Path, index: &mut Index) -> Result<(
             .unwrap_or_else(|| FALLBACK_LANGUAGE.to_string())
     });
     if !index.languages.contains_key(&default) {
-        return Err(Error::Input(format!(
+        return Err(CoreError::Input(format!(
             "{}: default language {default:?} is not listed",
             path.display()
         )));
@@ -256,6 +344,7 @@ pub struct Language {
     pub checkpoint: Option<String>,
     pub threshold: Option<f32>,
     pub max_len: Option<usize>,
+    pub model_stamp: String,
 }
 
 #[cfg(test)]

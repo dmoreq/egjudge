@@ -468,3 +468,18 @@ fn registry_index_must_be_a_regular_file() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+#[test]
+fn similarity_and_embed_accept_no_cache_flag() {
+    for sub in [
+        vec!["similarity", "--text-a", "a", "--text-b", "b"],
+        vec!["embed", "--text", "a", "--task", "query"],
+    ] {
+        let out = Command::new(binary())
+            .args(sub)
+            .args(["--no-cache", "--model", "/nonexistent/eg-judge-model"])
+            .output()
+            .expect("run");
+        assert_eq!(out.status.code(), Some(6));
+    }
+}

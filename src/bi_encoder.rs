@@ -1,25 +1,36 @@
 //! Bi-encoder path: one pooled vector per text, compared with cosine similarity.
-//!
-//! This is the shape a sentence-encoder clone detector (for example a fine-tuned ModernBERT)
-//! ships in. It also matches how an agent compares a new snippet against an index: encode the
-//! new side once, then compare against cached vectors.
 
+use std::borrow::Cow;
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
+use engram_judge_core::veto::{check_veto_reason, VetoMode, VetoReason};
 use serde::Serialize;
 
 use crate::device::{DeviceChoice, DevicePreference};
-use crate::embed_cache::EmbedCache;
+use crate::embed_cache::{CacheStats, EmbedCache};
 use crate::error::{Error, Result};
 use crate::model::EncoderModel;
 use crate::tokenizer::PromptTokenizer;
 
-pub const DEFAULT_BI_MAX_LEN: usize = 512;
-pub const MAX_BI_MAX_LEN: usize = 8192;
+pub use engram_judge_core::syntax::{cosine, syntax_factor, DEFAULT_BI_MAX_LEN, MAX_BI_MAX_LEN};
 
-const LENGTH_PENALTY_TIERS: &[(usize, f32)] = &[(8, 0.72), (16, 0.88), (32, 0.96)];
-const DIVERSITY_PENALTY_TIERS: &[(f32, f32)] = &[(0.55, 0.85), (0.75, 0.94)];
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum EmbedTask {
+    #[default]
+    Code,
+    Query,
+    Memory,
+}
+
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
 
 #[derive(Debug, Serialize)]
 pub struct EmbedVerdict {
@@ -27,9 +38,18 @@ pub struct EmbedVerdict {
     pub device: &'static str,
     pub checkpoint: String,
     pub embedding: Vec<f32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub truncated: bool,
     /// Position in a `--stdin` NDJSON batch; absent for a single text or `serve`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+}
+
+/// Output of `embed_batch_tracked` including per-item truncation flags.
+pub struct EmbedBatchResult {
+    pub embeddings: Vec<Vec<f32>>,
+    pub truncated: Vec<bool>,
+    pub truncated_count: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -39,6 +59,15 @@ pub struct SimilarityVerdict {
     pub threshold: f32,
     pub latency_ms: f64,
     pub device: &'static str,
+    pub vetoed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_cosine: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub syntax_factor: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub veto_reason: Option<&'static str>,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub truncated_count: u8,
     /// Position in a `--stdin` NDJSON batch; absent for a single pair.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
@@ -107,222 +136,288 @@ impl BiEncoder {
         self.threshold
     }
 
-    pub fn embed(&mut self, text: &str) -> Result<Vec<f32>> {
-        if let Some(cached) = self.cache.get(text, self.max_len) {
-            return Ok(cached);
+    pub fn set_cache_capacity(&mut self, capacity: usize) {
+        self.cache = EmbedCache::new(capacity);
+    }
+
+    pub fn cache_stats(&self) -> CacheStats {
+        self.cache.stats()
+    }
+
+    fn apply_task_prefix<'a>(&self, task: EmbedTask, text: &'a str) -> Cow<'a, str> {
+        let prefixes = &self.model.config().meta.task_prefixes;
+        let prefix = match task {
+            EmbedTask::Code => prefixes.code.as_str(),
+            EmbedTask::Query => prefixes.query.as_str(),
+            EmbedTask::Memory => prefixes.memory.as_str(),
+        };
+        if prefix.is_empty() {
+            Cow::Borrowed(text)
+        } else {
+            Cow::Owned(format!("{prefix}{text}"))
         }
-        let ids = self.tokenizer.encode_with_specials(text, self.max_len)?;
-        let vec = self.model.embed(&ids)?;
-        self.cache.insert(text, self.max_len, vec.clone());
-        Ok(vec)
+    }
+
+    pub fn embed(&mut self, text: &str) -> Result<Vec<f32>> {
+        self.embed_with_task(EmbedTask::Code, text)
+    }
+
+    pub fn embed_with_task(&mut self, task: EmbedTask, text: &str) -> Result<Vec<f32>> {
+        Ok(self.embed_with_task_tracked(task, text)?.0)
+    }
+
+    fn embed_with_task_tracked(&mut self, task: EmbedTask, text: &str) -> Result<(Vec<f32>, bool)> {
+        let effective = self.apply_task_prefix(task, text);
+        if let Some(cached) = self.cache.get(&effective, self.max_len) {
+            return Ok((cached, false));
+        }
+        let encoded = self
+            .tokenizer
+            .encode_with_specials_tracked(&effective, self.max_len)?;
+        let vec = self.model.embed(&encoded.ids)?;
+        self.cache.insert(&effective, self.max_len, vec.clone());
+        Ok((vec, encoded.truncated))
     }
 
     pub fn embed_verdict(&mut self, text: &str, index: Option<usize>) -> Result<EmbedVerdict> {
-        let embedding = self.embed(text)?;
+        self.embed_verdict_with_task(EmbedTask::Code, text, index)
+    }
+
+    pub fn embed_verdict_with_task(
+        &mut self,
+        task: EmbedTask,
+        text: &str,
+        index: Option<usize>,
+    ) -> Result<EmbedVerdict> {
+        let (embedding, truncated) = self.embed_with_task_tracked(task, text)?;
         Ok(EmbedVerdict {
             dim: embedding.len(),
             device: self.device_name(),
             checkpoint: self.checkpoint().to_string(),
             embedding,
+            truncated,
             index,
         })
     }
 
     pub fn embed_batch(&mut self, texts: &[&str]) -> Result<Vec<Vec<f32>>> {
+        self.embed_batch_with_task(EmbedTask::Code, texts)
+    }
+
+    pub fn embed_batch_with_task(
+        &mut self,
+        task: EmbedTask,
+        texts: &[&str],
+    ) -> Result<Vec<Vec<f32>>> {
+        Ok(self.embed_batch_tracked(task, texts)?.embeddings)
+    }
+
+    pub fn embed_batch_tracked(
+        &mut self,
+        task: EmbedTask,
+        texts: &[&str],
+    ) -> Result<EmbedBatchResult> {
         if texts.is_empty() {
-            return Ok(Vec::new());
+            return Ok(EmbedBatchResult {
+                embeddings: Vec::new(),
+                truncated: Vec::new(),
+                truncated_count: 0,
+            });
         }
+        let effective: Vec<Cow<'_, str>> = texts
+            .iter()
+            .map(|t| self.apply_task_prefix(task, t))
+            .collect();
         let mut results: Vec<Option<Vec<f32>>> = vec![None; texts.len()];
+        let mut truncated = vec![false; texts.len()];
         let mut miss_indices = Vec::new();
         let mut miss_seqs = Vec::new();
-        for (i, &text) in texts.iter().enumerate() {
+        let mut truncated_count = 0usize;
+        for (i, text) in effective.iter().enumerate() {
             if let Some(cached) = self.cache.get(text, self.max_len) {
                 results[i] = Some(cached);
             } else {
-                miss_seqs.push(self.tokenizer.encode_with_specials(text, self.max_len)?);
+                let encoded = self
+                    .tokenizer
+                    .encode_with_specials_tracked(text, self.max_len)?;
+                if encoded.truncated {
+                    truncated[i] = true;
+                    truncated_count += 1;
+                }
+                miss_seqs.push(encoded.ids);
                 miss_indices.push(i);
             }
         }
         if !miss_seqs.is_empty() {
             let computed = self.model.embed_batch(miss_seqs)?;
             for (idx, vec) in miss_indices.into_iter().zip(computed) {
-                self.cache.insert(texts[idx], self.max_len, vec.clone());
+                self.cache
+                    .insert(&effective[idx], self.max_len, vec.clone());
                 results[idx] = Some(vec);
             }
         }
-        Ok(results.into_iter().map(|v| v.expect("filled")).collect())
+        Ok(EmbedBatchResult {
+            embeddings: results.into_iter().map(|v| v.expect("filled")).collect(),
+            truncated,
+            truncated_count,
+        })
     }
 
     pub fn similarity(&mut self, first: &str, second: &str) -> Result<SimilarityVerdict> {
+        self.similarity_with_veto("python", first, second, VetoMode::Off)
+    }
+
+    pub fn similarity_with_veto(
+        &mut self,
+        lang: &str,
+        first: &str,
+        second: &str,
+        veto_mode: VetoMode,
+    ) -> Result<SimilarityVerdict> {
         let started = Instant::now();
-        let left = self.embed(first)?;
-        let right = self.embed(second)?;
-        let raw = cosine(&left, &right);
-        // The decision uses the syntax-adjusted similarity: short snippets and
-        // boilerplate-heavy code sit on an inflated cosine baseline, so the
-        // raw cosine alone cannot separate them from real clones.
-        let similarity = raw * syntax_factor(first, second);
-        let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
-        Ok(SimilarityVerdict {
-            decision: if similarity >= self.threshold {
-                "duplicate"
+        let reason = check_veto_reason(first, second, lang, veto_mode);
+        if reason.is_vetoed() {
+            return Ok(build_vetoed_verdict(
+                self.threshold,
+                self.device_name(),
+                reason,
+                started,
+            ));
+        }
+        let (left, trunc_a) = self.embed_with_task_tracked(EmbedTask::Code, first)?;
+        let (right, trunc_b) = self.embed_with_task_tracked(EmbedTask::Code, second)?;
+        let truncated_count = u8::from(trunc_a) + u8::from(trunc_b);
+        Ok(score_vectors(
+            &left,
+            &right,
+            first,
+            second,
+            self.threshold,
+            self.device_name(),
+            truncated_count,
+            started,
+        ))
+    }
+
+    /// Score a batch of pairs: pre-checks veto, runs one deduplicated `embed_batch`,
+    /// then scores all non-vetoed pairs.
+    pub fn similarity_batch(
+        &mut self,
+        lang: &str,
+        pairs: &[(&str, &str)],
+        veto_mode: VetoMode,
+    ) -> Result<Vec<SimilarityVerdict>> {
+        if pairs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let started = Instant::now();
+        let mut veto_reasons = vec![VetoReason::None; pairs.len()];
+        let mut unique_texts: Vec<&str> = Vec::new();
+        let mut seen: HashMap<&str, usize> = HashMap::new();
+        let mut pair_slots: Vec<Option<(usize, usize)>> = Vec::with_capacity(pairs.len());
+        for (i, &(a, b)) in pairs.iter().enumerate() {
+            let reason = check_veto_reason(a, b, lang, veto_mode);
+            if reason.is_vetoed() {
+                veto_reasons[i] = reason;
+                pair_slots.push(None);
+                continue;
+            }
+            let ia = *seen.entry(a).or_insert_with(|| {
+                unique_texts.push(a);
+                unique_texts.len() - 1
+            });
+            let ib = *seen.entry(b).or_insert_with(|| {
+                unique_texts.push(b);
+                unique_texts.len() - 1
+            });
+            pair_slots.push(Some((ia, ib)));
+        }
+        let batch = self.embed_batch_tracked(EmbedTask::Code, &unique_texts)?;
+        let vecs = batch.embeddings;
+        let mut out = Vec::with_capacity(pairs.len());
+        for (i, &(a, b)) in pairs.iter().enumerate() {
+            if veto_reasons[i].is_vetoed() {
+                out.push(build_vetoed_verdict(
+                    self.threshold,
+                    self.device_name(),
+                    veto_reasons[i],
+                    started,
+                ));
             } else {
-                "distinct"
-            },
-            similarity: (f64::from(similarity) * 1000.0).round() as f32 / 1000.0,
-            threshold: self.threshold,
-            latency_ms: (latency_ms * 10.0).round() / 10.0,
-            device: self.model.device_name(),
-            index: None,
-        })
-    }
-}
-
-/// One lowercase alphanumeric word token; the cheap stand-in for tokenizer
-/// ids the penalty needs (the real tokenizer must not run on the raw text
-/// twice).
-fn word_tokens(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut current = String::new();
-    for c in text.chars() {
-        if c.is_ascii_alphanumeric() || c == '_' {
-            current.push(c.to_ascii_lowercase());
-        } else if !current.is_empty() {
-            out.push(std::mem::take(&mut current));
+                let (ia, ib) = pair_slots[i].expect("non-vetoed pair");
+                let trunc = u8::from(batch.truncated[ia]) + u8::from(batch.truncated[ib]);
+                out.push(score_vectors(
+                    &vecs[ia],
+                    &vecs[ib],
+                    a,
+                    b,
+                    self.threshold,
+                    self.device_name(),
+                    trunc,
+                    started,
+                ));
+            }
         }
+        Ok(out)
     }
-    if !current.is_empty() {
-        out.push(current);
-    }
-    out
 }
 
-/// Deterministic post-cosine syntax penalty. Unrelated short snippets share
-/// the language's boilerplate frame (`fn`, braces, `let`, loop keywords), which
-/// puts their cosine baseline near 0.7 — above any usable clone threshold. Two
-/// measurable shape signals separate that frame from real clones:
-///
-/// - length: a true clone carries the same logic in both snippets; boilerplate
-///   one-liners have almost nothing else, so very short pairs are penalised;
-/// - repetition: loop/accumulator boilerplate repeats the same few keywords,
-///   lowering the distinct-token ratio of the pair.
-///
-/// The factors are multiplicative and never inflate the similarity: every
-/// factor is <= 1.0, so a high raw cosine can only move down, never up.
-pub fn syntax_factor(first: &str, second: &str) -> f32 {
-    let left = word_tokens(first);
-    let right = word_tokens(second);
-    let shorter = left.len().min(right.len());
-    let len_factor = LENGTH_PENALTY_TIERS
-        .iter()
-        .find(|(limit, _)| shorter < *limit)
-        .map_or(1.0, |(_, f)| *f);
-    let diversity = |tokens: &[String]| -> f32 {
-        if tokens.is_empty() {
-            return 1.0;
-        }
-        let mut seen = tokens.to_vec();
-        seen.sort();
-        seen.dedup();
-        seen.len() as f32 / tokens.len() as f32
-    };
-    let repetition = diversity(&left).min(diversity(&right));
-    let div_factor = DIVERSITY_PENALTY_TIERS
-        .iter()
-        .find(|(limit, _)| repetition < *limit)
-        .map_or(1.0, |(_, f)| *f);
-    len_factor * div_factor
+fn round3(value: f32) -> f32 {
+    (f64::from(value) * 1000.0).round() as f32 / 1000.0
 }
 
-/// Cosine similarity for already L2-normalised vectors is a dot product; clamp to [-1, 1].
-pub fn cosine(left: &[f32], right: &[f32]) -> f32 {
-    if left.len() != right.len() {
-        return 0.0;
+fn build_vetoed_verdict(
+    threshold: f32,
+    device: &'static str,
+    reason: VetoReason,
+    started: Instant,
+) -> SimilarityVerdict {
+    let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
+    SimilarityVerdict {
+        decision: "distinct",
+        similarity: 0.0,
+        threshold,
+        latency_ms: (latency_ms * 10.0).round() / 10.0,
+        device,
+        vetoed: true,
+        raw_cosine: None,
+        syntax_factor: None,
+        veto_reason: Some(reason.as_str()),
+        truncated_count: 0,
+        index: None,
     }
-    let dot: f32 = left.iter().zip(right).map(|(a, b)| a * b).sum();
-    dot.clamp(-1.0, 1.0)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{cosine, syntax_factor, word_tokens};
-
-    #[test]
-    fn cosine_of_identical_vectors_is_one() {
-        let v = vec![0.6, 0.8];
-        assert!((cosine(&v, &v) - 1.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn cosine_of_orthogonal_vectors_is_zero() {
-        assert!(cosine(&[1.0, 0.0], &[0.0, 1.0]).abs() < 1e-6);
-    }
-
-    #[test]
-    fn length_mismatch_is_zero_not_a_panic() {
-        assert_eq!(cosine(&[1.0], &[1.0, 2.0]), 0.0);
-    }
-
-    #[test]
-    fn word_tokens_are_lowercase_alphanumeric_runs() {
-        let tokens = word_tokens("fn foo_Bar() { 1 + 1 }");
-        assert_eq!(tokens, vec!["fn", "foo_bar", "1", "1"]);
-    }
-
-    #[test]
-    fn one_liner_pairs_are_penalised_hard() {
-        // The plan's acceptance pair: two tiny unrelated snippets must land
-        // far below the calibrated threshold even on a 0.69 raw cosine.
-        let factor = syntax_factor("fn foo() { 1 + 1 }", "fn bar() { println!(\"hello\"); }");
-        assert!((factor - 0.72).abs() < 1e-6, "{factor}");
-        assert!(
-            (0.69 * factor) < 0.55,
-            "adjusted {} must stay distinct",
-            0.69 * factor
-        );
-    }
-
-    #[test]
-    fn full_function_pairs_keep_their_similarity() {
-        let a = "fn total(xs: &[u32]) -> u32 {\n    let mut acc = 0;\n    for x in xs { acc += *x; }\n    acc\n}";
-        let b = "fn sum_all(values: &[u32]) -> u32 {\n    let mut total = 0;\n    for value in values { total += *value; }\n    total\n}";
-        let factor = syntax_factor(a, b);
-        assert!(
-            factor > 0.85,
-            "real clones must keep most of their signal: {factor}"
-        );
-    }
-
-    #[test]
-    fn repetitive_boilerplate_is_penalised() {
-        // Heavy keyword repetition (diversity < 0.55) stacks the repetition
-        // tier on the length tier.
-        let a = "for x in xs {\n    for x in xs {\n        for x in xs {\n        }\n    }\n}";
-        let b = "for i in is {\n    for i in is {\n        for i in is {\n        }\n    }\n}";
-        let factor = syntax_factor(a, b);
-        assert!(
-            factor < 0.80,
-            "repetitive boilerplate must be penalised: {factor}"
-        );
-    }
-
-    #[test]
-    fn moderate_repetition_is_penalised_lightly() {
-        let a = "for x in xs {\n    let mut acc = 0;\n    acc += x;\n}";
-        let b = "for i in is {\n    let mut sum = 0;\n    sum += i;\n}";
-        let factor = syntax_factor(a, b);
-        assert!(
-            (0.80..=0.95).contains(&factor),
-            "moderate repetition: {factor}"
-        );
-    }
-
-    #[test]
-    fn penalty_never_inflates_similarity() {
-        let factor = syntax_factor(
-            "fn a() { long enough body here }",
-            "fn b() { long enough body here }",
-        );
-        assert!(factor <= 1.0);
+#[allow(clippy::too_many_arguments)]
+fn score_vectors(
+    left: &[f32],
+    right: &[f32],
+    first: &str,
+    second: &str,
+    threshold: f32,
+    device: &'static str,
+    truncated_count: u8,
+    started: Instant,
+) -> SimilarityVerdict {
+    let raw = cosine(left, right);
+    let sf = syntax_factor(first, second);
+    let similarity = raw * sf;
+    let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
+    SimilarityVerdict {
+        decision: if similarity >= threshold {
+            "duplicate"
+        } else {
+            "distinct"
+        },
+        similarity: round3(similarity),
+        threshold,
+        latency_ms: (latency_ms * 10.0).round() / 10.0,
+        device,
+        vetoed: false,
+        raw_cosine: Some(round3(raw)),
+        syntax_factor: Some(round3(sf)),
+        veto_reason: None,
+        truncated_count,
+        index: None,
     }
 }

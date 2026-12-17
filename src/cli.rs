@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use engram_judge_core::veto::VetoMode;
 
 use crate::device::DevicePreference;
 
@@ -17,6 +18,42 @@ impl WeightDtype {
         match self {
             Self::F32 => candle_core::DType::F32,
             Self::F16 => candle_core::DType::F16,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliVetoMode {
+    Off,
+    #[default]
+    SingleSite,
+    Structural,
+}
+
+impl From<CliVetoMode> for VetoMode {
+    fn from(value: CliVetoMode) -> Self {
+        match value {
+            CliVetoMode::Off => VetoMode::Off,
+            CliVetoMode::SingleSite => VetoMode::SingleSite,
+            CliVetoMode::Structural => VetoMode::Structural,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliEmbedTask {
+    #[default]
+    Code,
+    Query,
+    Memory,
+}
+
+impl From<CliEmbedTask> for crate::bi_encoder::EmbedTask {
+    fn from(value: CliEmbedTask) -> Self {
+        match value {
+            CliEmbedTask::Code => Self::Code,
+            CliEmbedTask::Query => Self::Query,
+            CliEmbedTask::Memory => Self::Memory,
         }
     }
 }
@@ -75,6 +112,15 @@ pub enum Command {
         /// Token cap per side (defaults to language config or 512)
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
+        /// Disable deterministic behavioral veto (run raw P1 cosine * syntax_factor)
+        #[arg(long)]
+        no_veto: bool,
+        /// Deterministic behavioral veto mode
+        #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
+        veto_mode: CliVetoMode,
+        /// Disable in-process embedding cache (measure cold uncached inference)
+        #[arg(long)]
+        no_cache: bool,
     },
     /// Print the pooled, L2-normalised embedding of one text or an NDJSON --stdin batch
     Embed {
@@ -90,6 +136,12 @@ pub enum Command {
         /// Token cap (defaults to language config or 512)
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
+        /// Disable in-process embedding cache
+        #[arg(long)]
+        no_cache: bool,
+        /// Task prefix selector for multi-task v4 checkpoints
+        #[arg(long, value_enum, default_value_t = CliEmbedTask::Code)]
+        task: CliEmbedTask,
     },
     /// Serve verdicts over a persistent stdio pipe (one request line, one
     /// verdict line, repeated until EOF)
@@ -98,11 +150,23 @@ pub enum Command {
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
         /// Upper bound on simultaneously loaded checkpoints, evicted LRU-first
-        #[arg(long, value_name = "N", default_value_t = 2)]
+        #[arg(long, value_name = "N", default_value_t = 3)]
         max_loaded: usize,
         /// Preload the served language and run one forward pass before reading stdin
         #[arg(long)]
         warmup: bool,
+        /// Disable deterministic behavioral veto (run raw P1 cosine * syntax_factor)
+        #[arg(long)]
+        no_veto: bool,
+        /// Deterministic behavioral veto mode
+        #[arg(long, value_enum, default_value_t = CliVetoMode::SingleSite, conflicts_with = "no_veto")]
+        veto_mode: CliVetoMode,
+        /// Disable in-process embedding cache
+        #[arg(long)]
+        no_cache: bool,
+        /// Task prefix selector for multi-task v4 checkpoints
+        #[arg(long, value_enum, default_value_t = CliEmbedTask::Code)]
+        task: CliEmbedTask,
     },
     /// List installed languages, their checkpoints and thresholds
     Languages,

@@ -1,28 +1,16 @@
-//! Persistent stdio coprocess for the MCP server path: each checkpoint loads
-//! once and every request line answers in place, removing the per-call
-//! process spawn and Metal warm-up from multi-call sessions.
-//!
-//! Protocol: one NDJSON request per stdin line (`{"text_a": "...",
-//! "text_b": "..."}` or `{"text": "..."}`), one NDJSON verdict line per
-//! request on stdout, flushed immediately. `--max-loaded` bounds the checkpoint cache and
-//! `--warmup` preloads the served language before the first line. An optional `"language"` field picks
-//! the checkpoint for that line; omitted, the CLI language or the registry
-//! default is used. EOF ends the session with exit 0. A malformed line answers
-//! with a `decision: "error"` verdict and keeps the session alive — one bad
-//! request must never kill the pipe for the callers behind it.
+//! Persistent stdio coprocess for CLI/pipe consumers: each checkpoint loads
+//! once and every request line answers in place.
 
-use std::collections::{HashMap, VecDeque};
 use std::io::Write;
 
+use engram_judge_core::languages::Registry;
 use serde::Serialize;
 use serde_json::{json, Value};
 
 use crate::batch::{read_bounded, validate_pair, validate_text, PairPayload, TextPayload};
-use crate::bi_encoder::BiEncoder;
-use crate::device::DeviceChoice;
+use crate::engine::{EngineOptions, JudgeEngine};
 use crate::error::{Error, Result};
-use crate::languages::Registry;
-use crate::run::{resolve_max_len, resolve_threshold, ServeOptions};
+use crate::run::ServeOptions;
 
 /// Upper bound on one request line. Lines beyond it answer `error` instead of
 /// growing memory without bound.
@@ -31,15 +19,36 @@ const MAX_LINE_BYTES: usize = 256 * 1024;
 /// Upper bound on one `embed_batch` request in `serve` mode.
 const MAX_BATCH_ITEMS: usize = 32;
 
+/// Upper bound on one `similarity_batch` request in `serve` mode.
+const MAX_BATCH_PAIRS: usize = 64;
+
 #[derive(Debug, serde::Deserialize)]
 pub struct BatchTextPayload {
     pub texts: Vec<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
+pub struct BatchPairPayload {
+    pub pairs: Vec<PairPayload>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatsOp {
+    Stats,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct StatsPayload {
+    pub op: StatsOp,
+}
+
+#[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
 pub enum ServeRequest {
+    Stats(StatsPayload),
     Similarity(PairPayload),
+    SimilarityBatch(BatchPairPayload),
     Embed(TextPayload),
     EmbedBatch(BatchTextPayload),
 }
@@ -59,8 +68,7 @@ struct TaggedServeVerdict<'a, T> {
     body: &'a T,
 }
 
-/// Parse and validate one request envelope without touching the model: pure
-/// protocol handling, testable without a checkpoint.
+/// Parse and validate one request envelope without touching the model.
 pub fn parse_envelope(line: &str) -> Result<ServeEnvelope> {
     if line.is_empty() {
         return Err(Error::Input("empty request line".into()));
@@ -73,7 +81,18 @@ pub fn parse_envelope(line: &str) -> Result<ServeEnvelope> {
     let envelope: ServeEnvelope =
         serde_json::from_str(line).map_err(|e| Error::Input(format!("request line: {e}")))?;
     match &envelope.payload {
+        ServeRequest::Stats(_) => {}
         ServeRequest::Similarity(pair) => validate_pair(&pair.text_a, &pair.text_b)?,
+        ServeRequest::SimilarityBatch(batch) => {
+            if batch.pairs.is_empty() || batch.pairs.len() > MAX_BATCH_PAIRS {
+                return Err(Error::Input(format!(
+                    "pairs batch must contain 1..={MAX_BATCH_PAIRS} items"
+                )));
+            }
+            for pair in &batch.pairs {
+                validate_pair(&pair.text_a, &pair.text_b)?;
+            }
+        }
         ServeRequest::Embed(item) => validate_text(&item.text)?,
         ServeRequest::EmbedBatch(batch) => {
             if batch.texts.is_empty() || batch.texts.len() > MAX_BATCH_ITEMS {
@@ -94,101 +113,25 @@ pub fn parse_request(line: &str) -> Result<ServeRequest> {
     Ok(parse_envelope(line)?.payload)
 }
 
-/// Encoders are built on first use and reused with bounded LRU capacity.
-struct Encoders {
-    registry: Registry,
-    options: ServeOptions,
-    device: Option<DeviceChoice>,
-    loaded: HashMap<String, BiEncoder>,
-    lru: Lru,
-}
-
-/// Key bookkeeping for the encoder cache, split out so the eviction bound is testable without a
-/// checkpoint. `load` happens before eviction, so peak residency is `max + 1`; that keeps a warm
-/// encoder alive when a replacement load fails.
-struct Lru {
-    max: usize,
-    order: VecDeque<String>,
-}
-
-impl Lru {
-    fn new(max: usize) -> Self {
-        Self {
-            max,
-            order: VecDeque::new(),
-        }
-    }
-
-    /// Mark `name` as most recently used and return the key to evict, if the bound overflowed.
-    fn touch(&mut self, name: &str) -> Option<String> {
-        self.order.retain(|key| key != name);
-        self.order.push_back(name.to_string());
-        if self.order.len() > self.max {
-            self.order.pop_front()
-        } else {
-            None
-        }
-    }
-}
-
-/// Insert-or-refresh `name` in the cache and drop the key the bound pushed out.
-///
-/// Generic over the value type so the bound and the map stays testable without a checkpoint.
-fn admit<V>(loaded: &mut HashMap<String, V>, lru: &mut Lru, name: &str) {
-    if let Some(evict) = lru.touch(name) {
-        loaded.remove(&evict);
-    }
-}
-
-impl Encoders {
-    fn get(&mut self, requested: Option<&str>) -> Result<(String, &mut BiEncoder)> {
-        let language = self.registry.resolve(requested)?;
-        let name = language.name.to_string();
-        if !self.loaded.contains_key(&name) {
-            if self.device.is_none() {
-                self.device = Some(DeviceChoice::select(self.options.preference)?);
-            }
-            let choice = self.device.as_ref().expect("just initialized");
-            let threshold =
-                resolve_threshold(None, language.threshold, self.options.recipe_threshold);
-            let max_len = resolve_max_len(self.options.max_len, language.max_len);
-            let encoder = BiEncoder::load_on_device(
-                &language.dir,
-                choice.device.clone(),
-                choice.name,
-                self.options.dtype,
-                threshold,
-                max_len,
-            )?;
-            self.loaded.insert(name.clone(), encoder);
-        }
-        admit(&mut self.loaded, &mut self.lru, &name);
-        let encoder = self.loaded.get_mut(&name).expect("just inserted");
-        Ok((name, encoder))
-    }
-}
-
-/// Run the serve loop. Returns when stdin closes or a fatal I/O error occurs;
-/// per-request failures answer as error verdicts and never break the session.
+/// Run the serve loop. Returns when stdin closes or a fatal I/O error occurs.
 pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
-    if options.max_loaded == 0 {
-        return Err(Error::Input("--max-loaded must be at least 1".into()));
-    }
+    let default_lang = options.language.clone();
     let warmup = options.warmup;
-    let lru = Lru::new(options.max_loaded);
-    let mut encoders = Encoders {
+    let mut engine = JudgeEngine::from_registry(
         registry,
-        options,
-        device: None,
-        loaded: HashMap::new(),
-        lru,
-    };
+        EngineOptions {
+            preference: options.preference,
+            dtype: options.dtype,
+            max_loaded: options.max_loaded,
+            recipe_threshold: options.recipe_threshold,
+            max_len: options.max_len,
+            veto_mode: options.veto_mode,
+            cache_capacity: options.cache_capacity,
+            task: options.task,
+        },
+    )?;
     if warmup {
-        // Cold Metal kernel compilation costs ~9 s on the first forward pass. Do it before the
-        // first request arrives so that latency lands in startup, not in a caller's timeout.
-        let language = encoders.options.language.clone();
-        let (_, encoder) = encoders.get(language.as_deref())?;
-        encoder.embed_verdict("warmup", None)?;
+        engine.warmup(default_lang.as_deref())?;
     }
     let stdin = std::io::stdin();
     let mut reader = stdin.lock();
@@ -206,7 +149,7 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
             )))?
         } else {
             match std::str::from_utf8(&raw) {
-                Ok(line) => dispatch_line(&mut encoders, line.trim())?,
+                Ok(line) => dispatch_line(&mut engine, default_lang.as_deref(), line.trim())?,
                 Err(err) => serde_json::to_string(&error_verdict(&format!(
                     "request line is not valid UTF-8: {err}"
                 )))?,
@@ -217,28 +160,43 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
     }
 }
 
-fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<String> {
+fn dispatch_line(
+    engine: &mut JudgeEngine,
+    default_lang: Option<&str>,
+    line: &str,
+) -> Result<String> {
     let envelope = match parse_envelope(line) {
         Ok(env) => env,
         Err(err) => return Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
     };
-    let language = envelope
-        .language
-        .or_else(|| encoders.options.language.clone());
-    let (name, encoder) = match encoders.get(language.as_deref()) {
-        Ok(pair) => pair,
-        Err(err) => return Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
-    };
+    let language = envelope.language.as_deref().or(default_lang);
     match envelope.payload {
-        ServeRequest::Similarity(pair) => match encoder.similarity(&pair.text_a, &pair.text_b) {
-            Ok(verdict) => Ok(serde_json::to_string(&TaggedServeVerdict {
-                language: &name,
-                body: &verdict,
-            })?),
-            Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
-        },
-        ServeRequest::Embed(item) => match encoder.embed_verdict(&item.text, None) {
-            Ok(verdict) => Ok(serde_json::to_string(&TaggedServeVerdict {
+        ServeRequest::Stats(_) => Ok(serde_json::to_string(&engine.stats())?),
+        ServeRequest::Similarity(pair) => {
+            match engine.similarity(language, &pair.text_a, &pair.text_b) {
+                Ok((name, verdict)) => Ok(serde_json::to_string(&TaggedServeVerdict {
+                    language: &name,
+                    body: &verdict,
+                })?),
+                Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+            }
+        }
+        ServeRequest::SimilarityBatch(batch) => {
+            let refs: Vec<(&str, &str)> = batch
+                .pairs
+                .iter()
+                .map(|p| (p.text_a.as_str(), p.text_b.as_str()))
+                .collect();
+            match engine.similarity_batch(language, &refs) {
+                Ok((name, verdicts)) => Ok(serde_json::to_string(&json!({
+                    "language": name,
+                    "verdicts": verdicts,
+                }))?),
+                Err(err) => Ok(serde_json::to_string(&error_verdict(&err.to_string()))?),
+            }
+        }
+        ServeRequest::Embed(item) => match engine.embed(language, &item.text) {
+            Ok((name, verdict)) => Ok(serde_json::to_string(&TaggedServeVerdict {
                 language: &name,
                 body: &verdict,
             })?),
@@ -246,8 +204,8 @@ fn dispatch_line(encoders: &mut Encoders, line: &str) -> Result<String> {
         },
         ServeRequest::EmbedBatch(batch) => {
             let refs: Vec<&str> = batch.texts.iter().map(String::as_str).collect();
-            match encoder.embed_batch(&refs) {
-                Ok(embeddings) => Ok(serde_json::to_string(&json!({
+            match engine.embed_batch(language, &refs) {
+                Ok((name, embeddings)) => Ok(serde_json::to_string(&json!({
                     "language": name,
                     "embeddings": embeddings,
                 }))?),
@@ -304,8 +262,18 @@ mod tests {
                 assert_eq!(pair.text_a, "a1");
                 assert_eq!(pair.text_b, "b1");
             }
-            ServeRequest::Embed(_) | ServeRequest::EmbedBatch(_) => panic!("expected Similarity"),
+            _ => panic!("expected Similarity"),
         }
+    }
+
+    #[test]
+    fn valid_similarity_batch_request_parses() {
+        let request = parse_request("{\"pairs\":[{\"text_a\":\"a\",\"text_b\":\"b\"}]}").unwrap();
+        match request {
+            ServeRequest::SimilarityBatch(batch) => assert_eq!(batch.pairs.len(), 1),
+            _ => panic!("expected SimilarityBatch"),
+        }
+        assert!(parse_request("{\"pairs\":[]}").is_err());
     }
 
     #[test]
@@ -313,7 +281,7 @@ mod tests {
         let request = parse_request("{\"text\":\"hello\"}").unwrap();
         match request {
             ServeRequest::Embed(item) => assert_eq!(item.text, "hello"),
-            ServeRequest::Similarity(_) | ServeRequest::EmbedBatch(_) => panic!("expected Embed"),
+            _ => panic!("expected Embed"),
         }
     }
 
@@ -338,59 +306,34 @@ mod tests {
     }
 
     #[test]
-    fn lru_evicts_the_least_recently_used_key() {
-        let mut lru = Lru::new(2);
-        assert_eq!(lru.touch("python"), None);
-        assert_eq!(lru.touch("rust"), None);
-        assert_eq!(lru.touch("python"), None, "a hit must not evict");
-        assert_eq!(lru.touch("go"), Some("rust".to_string()));
-        assert_eq!(lru.order.len(), 2);
-    }
-
-    #[test]
-    fn lru_with_bound_one_never_keeps_two_keys() {
-        let mut lru = Lru::new(1);
-        assert_eq!(lru.touch("python"), None);
-        assert_eq!(lru.touch("rust"), Some("python".to_string()));
-        assert_eq!(lru.touch("python"), Some("rust".to_string()));
-        assert_eq!(lru.order.len(), 1);
-        assert_eq!(lru.order.front().map(String::as_str), Some("python"));
-    }
-
-    #[test]
-    fn admit_drops_the_evicted_key_from_the_cache_map() {
-        let mut loaded: HashMap<String, u8> = HashMap::new();
-        let mut lru = Lru::new(1);
-        for (key, value) in [("python", 1u8), ("rust", 2), ("python", 3)] {
-            loaded.insert(key.to_string(), value);
-            admit(&mut loaded, &mut lru, key);
-            assert!(loaded.len() <= 1, "{key}: {loaded:?}");
-        }
-        assert_eq!(
-            loaded.keys().map(String::as_str).collect::<Vec<_>>(),
-            ["python"]
-        );
-        assert_eq!(loaded["python"], 3, "the refresh must keep the new value");
-    }
-
-    #[test]
     fn malformed_json_is_rejected_before_encoder_load() {
-        let mut encoders = Encoders {
-            registry: Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
-            options: ServeOptions {
-                language: Some("rust".into()),
+        let mut engine = JudgeEngine::from_registry(
+            Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
+            EngineOptions {
                 preference: crate::device::DevicePreference::Cpu,
                 dtype: candle_core::DType::F32,
-                recipe_threshold: None,
-                max_len: None,
                 max_loaded: 2,
-                warmup: false,
+                ..EngineOptions::default()
             },
-            lru: Lru::new(2),
-            device: None,
-            loaded: HashMap::new(),
-        };
-        let out = dispatch_line(&mut encoders, "not-json").unwrap();
+        )
+        .unwrap();
+        let out = dispatch_line(&mut engine, Some("rust"), "not-json").unwrap();
         assert!(out.contains("\"decision\":\"error\""), "{out}");
+    }
+
+    #[test]
+    fn stats_op_returns_engine_stats_without_loading_model() {
+        let mut engine = JudgeEngine::from_registry(
+            Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
+            EngineOptions {
+                preference: crate::device::DevicePreference::Cpu,
+                dtype: candle_core::DType::F32,
+                ..EngineOptions::default()
+            },
+        )
+        .unwrap();
+        let out = dispatch_line(&mut engine, None, "{\"op\":\"stats\"}").unwrap();
+        assert!(out.contains("\"max_loaded\":3"), "{out}");
+        assert!(out.contains("\"total_load_ms\":0.0"), "{out}");
     }
 }

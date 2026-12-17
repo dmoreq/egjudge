@@ -469,20 +469,28 @@ fn f16_and_int8_checkpoints_agree() {
 #[test]
 fn serve_warmup_preloads_and_then_answers() {
     let fixture = Fixture::new();
-    let request = [
-        r#"{"language":"python","text":"fn alpha beta"}"#,
-        r#"{"language":"rust","text_a":"fn alpha","text_b":"fn alpha"}"#,
-    ]
-    .join("\n")
-        + "\n";
-    let lines = verdicts(run_stdin(
-        &fixture.arm("f16"),
-        &["serve", "--warmup"],
-        request.as_bytes(),
-    ));
-    assert_eq!(lines.len(), 2, "{lines:?}");
-    assert_eq!(lines[0]["language"], "python", "{}", lines[0]);
+    let f16 = fixture.arm("f16");
+    let stdin_v = |args, s: &str| verdicts(run_stdin(&f16, args, s.as_bytes()));
+    let req = "{\"language\":\"python\",\"text\":\"fn alpha beta\"}\n{\"language\":\"rust\",\"text_a\":\"fn alpha\",\"text_b\":\"fn alpha\"}\n";
+    let lines = stdin_v(&["serve", "--warmup"], req);
+    assert_eq!(
+        (lines.len(), &lines[0]["language"], &lines[1]["language"]),
+        (2, &Value::from("python"), &Value::from("rust"))
+    );
     assert_normalised(&lines[0]);
-    assert_eq!(lines[1]["language"], "rust", "{}", lines[1]);
-    assert!(lines[1]["similarity"].is_number(), "{}", lines[1]);
+    assert!(lines[1]["similarity"].is_number());
+    let long = (0..24).map(|_| TEXT).collect::<Vec<_>>().join(" ");
+    let eb = stdin_v(
+        &["embed", "--stdin"],
+        &format!("{{\"text\":{long:?}}}\n{{\"text\":{TEXT:?}}}\n"),
+    );
+    assert_eq!(
+        (eb[0]["truncated"].as_bool(), eb[1].get("truncated")),
+        (Some(true), None)
+    );
+    let sb = stdin_v(
+        &["similarity", "--stdin"],
+        &format!("{{\"text_a\":{long:?},\"text_b\":{TEXT:?}}}\n"),
+    );
+    assert_eq!(sb[0]["truncated_count"], 1);
 }

@@ -2,16 +2,21 @@
 
 pub mod batch;
 pub mod bi_encoder;
+#[cfg(feature = "cli")]
 pub mod cli;
 pub mod config;
 pub mod device;
 pub mod embed_cache;
+pub mod engine;
 pub mod error;
-pub mod languages;
 pub mod model;
-pub mod recipe;
+#[cfg(feature = "cli")]
 pub mod run;
+#[cfg(feature = "cli")]
 pub mod serve;
 pub mod tokenizer;
 
+pub use bi_encoder::EmbedTask;
+pub use engine::{EngineOptions, JudgeEngine};
+pub use engram_judge_core::{f16, languages, recipe, syntax, veto};
 pub use error::{Error, Result};

@@ -53,7 +53,7 @@ emoji_re = re.compile(r'[\U0001F300-\U0001F9FF\u2600-\u26FF\u2700-\u27BF\U0001F1
 failed = False
 for arg in sys.argv[1:]:
     p = arg
-    if not (p.startswith("src/") or p.endswith(".md")):
+    if not (p.startswith(("src/", "crates/")) or p.endswith(".md")):
         continue
     try:
         with open(p, "r", encoding="utf-8", errors="replace") as fh:

@@ -1,12 +1,11 @@
 //! Optional calibration recipe: decision threshold.
-//!
-//! The file is plain JSON: `{"threshold": 0.55}`. Absent fields keep the checkpoint default.
 
 use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::error::{Error, Result};
+use crate::error::{CoreError, Result};
+use crate::io::read_regular_capped;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct Recipe {
@@ -16,12 +15,12 @@ pub struct Recipe {
 
 impl Recipe {
     pub fn load(path: &Path) -> Result<Self> {
-        let text = crate::batch::read_regular_capped(path, 256 * 1024)?;
+        let text = read_regular_capped(path, 256 * 1024)?;
         let recipe: Recipe = serde_json::from_str(&text)
-            .map_err(|e| Error::Input(format!("{}: {e}", path.display())))?;
+            .map_err(|e| CoreError::Input(format!("{}: {e}", path.display())))?;
         if let Some(threshold) = recipe.threshold {
             if !(0.0..=1.0).contains(&threshold) {
-                return Err(Error::Input(format!(
+                return Err(CoreError::Input(format!(
                     "{}: threshold must be in [0, 1], got {threshold}",
                     path.display()
                 )));
