@@ -3,6 +3,13 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.0] - 2026-12-17
+
+### Added
+- Split pure-Rust zero-dependency core crate [`crates/engram-judge-core`](crates/engram-judge-core) (`f16` dot/truncate, `syntax`, `veto`, `languages`) from Candle inference (`engram-judge::JudgeEngine` in `src/engine.rs`).
+- `--no-cache` on `serve`, `--task <code|query|similarity>` on `embed`, and `batch_truncation` telemetry.
+- Zero-leakage `v4` benchmark suite (`bench/v4/`) and multi-task Matryoshka (`128d`/`384d`) INT8 checkpoints (`python-6l-v4`, `rust-6l-v4`, `typescript-6l-v4`, `27.93 MB` each): on `nl_retrieval_memory` (`n=16`), `dense_384` MRR@10 rose `0.3021 -> 0.7552` and `rrf_384` reached `0.8646`; on `nl_retrieval_code` (`n=18`), `rrf_384` reached `1.0000` MRR@10.
+
 ## [1.1.7] - 2026-12-16
 
 ### Added

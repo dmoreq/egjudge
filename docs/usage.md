@@ -34,8 +34,9 @@ sequenceDiagram
 ```
 
 - `similarity`: compares `--text-a`/`--text-b`, their `-file` forms, or `{"text_a": ..., "text_b": ...}` on stdin.
-- `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`.
-- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>` (checkpoint cache bound, default `2`) and `--warmup` (one forward pass before the first line).
+- `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`, with optional `--task <code|query|similarity>` (Matryoshka `128d`/`384d` prefix-aware retrieval).
+- `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>` (checkpoint cache bound, default `3`), `--warmup`, and `--no-cache` (for cold-start/memory benchmarks).
+- `engram-judge::JudgeEngine` & `engram-judge-core`: in-process Rust library API used directly by `engram` (`--features judge`) with zero IPC overhead.
 - `languages`: prints the installed languages, their checkpoints, and thresholds.
 - `device-info`: prints the selected device (`metal` or `cpu`), language, model directory, `recipe_threshold`, and `effective_threshold` without loading weights.
 
@@ -48,9 +49,9 @@ One checkpoint per source language. The model root (`$EG_ENGRAM_MODELS`, default
   "schema": 1,
   "default": "python",
   "languages": {
-    "python": {"dir": "python-6l", "checkpoint": "engram/python-6l-v3", "threshold": 0.5702, "max_len": 512},
-    "rust": {"dir": "rust-6l", "checkpoint": "engram/rust-6l-v3", "threshold": 0.666, "max_len": 2048},
-    "typescript": {"dir": "typescript-6l", "checkpoint": "engram/typescript-6l-v3", "threshold": 0.65, "max_len": 1024}
+    "python": {"dir": "python-6l-v4", "checkpoint": "engram/python-6l-v4", "threshold": 0.555, "max_len": 1024},
+    "rust": {"dir": "rust-6l-v4", "checkpoint": "engram/rust-6l-v4", "threshold": 0.63, "max_len": 2048},
+    "typescript": {"dir": "typescript-6l-v4", "checkpoint": "engram/typescript-6l-v4", "threshold": 0.355, "max_len": 1024}
   }
 }
 ```
