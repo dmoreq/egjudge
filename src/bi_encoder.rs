@@ -5,11 +5,11 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
-use engram_judge_core::veto::{check_veto, VetoMode};
+use engram_judge_core::veto::{check_veto_reason, VetoMode, VetoReason};
 use serde::Serialize;
 
 use crate::device::{DeviceChoice, DevicePreference};
-use crate::embed_cache::EmbedCache;
+use crate::embed_cache::{CacheStats, EmbedCache};
 use crate::error::{Error, Result};
 use crate::model::EncoderModel;
 use crate::tokenizer::PromptTokenizer;
@@ -24,15 +24,32 @@ pub enum EmbedTask {
     Memory,
 }
 
+fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
 #[derive(Debug, Serialize)]
 pub struct EmbedVerdict {
     pub dim: usize,
     pub device: &'static str,
     pub checkpoint: String,
     pub embedding: Vec<f32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub truncated: bool,
     /// Position in a `--stdin` NDJSON batch; absent for a single text or `serve`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
+}
+
+/// Output of `embed_batch_tracked` including per-item truncation flags.
+pub struct EmbedBatchResult {
+    pub embeddings: Vec<Vec<f32>>,
+    pub truncated: Vec<bool>,
+    pub truncated_count: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -43,6 +60,14 @@ pub struct SimilarityVerdict {
     pub latency_ms: f64,
     pub device: &'static str,
     pub vetoed: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub raw_cosine: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub syntax_factor: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub veto_reason: Option<&'static str>,
+    #[serde(default, skip_serializing_if = "is_zero_u8")]
+    pub truncated_count: u8,
     /// Position in a `--stdin` NDJSON batch; absent for a single pair.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub index: Option<usize>,
@@ -115,6 +140,10 @@ impl BiEncoder {
         self.cache = EmbedCache::new(capacity);
     }
 
+    pub fn cache_stats(&self) -> CacheStats {
+        self.cache.stats()
+    }
+
     fn apply_task_prefix<'a>(&self, task: EmbedTask, text: &'a str) -> Cow<'a, str> {
         let prefixes = &self.model.config().meta.task_prefixes;
         let prefix = match task {
@@ -134,25 +163,39 @@ impl BiEncoder {
     }
 
     pub fn embed_with_task(&mut self, task: EmbedTask, text: &str) -> Result<Vec<f32>> {
+        Ok(self.embed_with_task_tracked(task, text)?.0)
+    }
+
+    fn embed_with_task_tracked(&mut self, task: EmbedTask, text: &str) -> Result<(Vec<f32>, bool)> {
         let effective = self.apply_task_prefix(task, text);
         if let Some(cached) = self.cache.get(&effective, self.max_len) {
-            return Ok(cached);
+            return Ok((cached, false));
         }
-        let ids = self
+        let encoded = self
             .tokenizer
-            .encode_with_specials(&effective, self.max_len)?;
-        let vec = self.model.embed(&ids)?;
+            .encode_with_specials_tracked(&effective, self.max_len)?;
+        let vec = self.model.embed(&encoded.ids)?;
         self.cache.insert(&effective, self.max_len, vec.clone());
-        Ok(vec)
+        Ok((vec, encoded.truncated))
     }
 
     pub fn embed_verdict(&mut self, text: &str, index: Option<usize>) -> Result<EmbedVerdict> {
-        let embedding = self.embed(text)?;
+        self.embed_verdict_with_task(EmbedTask::Code, text, index)
+    }
+
+    pub fn embed_verdict_with_task(
+        &mut self,
+        task: EmbedTask,
+        text: &str,
+        index: Option<usize>,
+    ) -> Result<EmbedVerdict> {
+        let (embedding, truncated) = self.embed_with_task_tracked(task, text)?;
         Ok(EmbedVerdict {
             dim: embedding.len(),
             device: self.device_name(),
             checkpoint: self.checkpoint().to_string(),
             embedding,
+            truncated,
             index,
         })
     }
@@ -166,21 +209,42 @@ impl BiEncoder {
         task: EmbedTask,
         texts: &[&str],
     ) -> Result<Vec<Vec<f32>>> {
+        Ok(self.embed_batch_tracked(task, texts)?.embeddings)
+    }
+
+    pub fn embed_batch_tracked(
+        &mut self,
+        task: EmbedTask,
+        texts: &[&str],
+    ) -> Result<EmbedBatchResult> {
         if texts.is_empty() {
-            return Ok(Vec::new());
+            return Ok(EmbedBatchResult {
+                embeddings: Vec::new(),
+                truncated: Vec::new(),
+                truncated_count: 0,
+            });
         }
         let effective: Vec<Cow<'_, str>> = texts
             .iter()
             .map(|t| self.apply_task_prefix(task, t))
             .collect();
         let mut results: Vec<Option<Vec<f32>>> = vec![None; texts.len()];
+        let mut truncated = vec![false; texts.len()];
         let mut miss_indices = Vec::new();
         let mut miss_seqs = Vec::new();
+        let mut truncated_count = 0usize;
         for (i, text) in effective.iter().enumerate() {
             if let Some(cached) = self.cache.get(text, self.max_len) {
                 results[i] = Some(cached);
             } else {
-                miss_seqs.push(self.tokenizer.encode_with_specials(text, self.max_len)?);
+                let encoded = self
+                    .tokenizer
+                    .encode_with_specials_tracked(text, self.max_len)?;
+                if encoded.truncated {
+                    truncated[i] = true;
+                    truncated_count += 1;
+                }
+                miss_seqs.push(encoded.ids);
                 miss_indices.push(i);
             }
         }
@@ -192,7 +256,11 @@ impl BiEncoder {
                 results[idx] = Some(vec);
             }
         }
-        Ok(results.into_iter().map(|v| v.expect("filled")).collect())
+        Ok(EmbedBatchResult {
+            embeddings: results.into_iter().map(|v| v.expect("filled")).collect(),
+            truncated,
+            truncated_count,
+        })
     }
 
     pub fn similarity(&mut self, first: &str, second: &str) -> Result<SimilarityVerdict> {
@@ -207,15 +275,18 @@ impl BiEncoder {
         veto_mode: VetoMode,
     ) -> Result<SimilarityVerdict> {
         let started = Instant::now();
-        if check_veto(first, second, lang, veto_mode).is_vetoed() {
+        let reason = check_veto_reason(first, second, lang, veto_mode);
+        if reason.is_vetoed() {
             return Ok(build_vetoed_verdict(
                 self.threshold,
                 self.device_name(),
+                reason,
                 started,
             ));
         }
-        let left = self.embed(first)?;
-        let right = self.embed(second)?;
+        let (left, trunc_a) = self.embed_with_task_tracked(EmbedTask::Code, first)?;
+        let (right, trunc_b) = self.embed_with_task_tracked(EmbedTask::Code, second)?;
+        let truncated_count = u8::from(trunc_a) + u8::from(trunc_b);
         Ok(score_vectors(
             &left,
             &right,
@@ -223,6 +294,7 @@ impl BiEncoder {
             second,
             self.threshold,
             self.device_name(),
+            truncated_count,
             started,
         ))
     }
@@ -239,13 +311,14 @@ impl BiEncoder {
             return Ok(Vec::new());
         }
         let started = Instant::now();
-        let mut vetoed = vec![false; pairs.len()];
+        let mut veto_reasons = vec![VetoReason::None; pairs.len()];
         let mut unique_texts: Vec<&str> = Vec::new();
         let mut seen: HashMap<&str, usize> = HashMap::new();
         let mut pair_slots: Vec<Option<(usize, usize)>> = Vec::with_capacity(pairs.len());
         for (i, &(a, b)) in pairs.iter().enumerate() {
-            if check_veto(a, b, lang, veto_mode).is_vetoed() {
-                vetoed[i] = true;
+            let reason = check_veto_reason(a, b, lang, veto_mode);
+            if reason.is_vetoed() {
+                veto_reasons[i] = reason;
                 pair_slots.push(None);
                 continue;
             }
@@ -259,17 +332,20 @@ impl BiEncoder {
             });
             pair_slots.push(Some((ia, ib)));
         }
-        let vecs = self.embed_batch(&unique_texts)?;
+        let batch = self.embed_batch_tracked(EmbedTask::Code, &unique_texts)?;
+        let vecs = batch.embeddings;
         let mut out = Vec::with_capacity(pairs.len());
         for (i, &(a, b)) in pairs.iter().enumerate() {
-            if vetoed[i] {
+            if veto_reasons[i].is_vetoed() {
                 out.push(build_vetoed_verdict(
                     self.threshold,
                     self.device_name(),
+                    veto_reasons[i],
                     started,
                 ));
             } else {
                 let (ia, ib) = pair_slots[i].expect("non-vetoed pair");
+                let trunc = u8::from(batch.truncated[ia]) + u8::from(batch.truncated[ib]);
                 out.push(score_vectors(
                     &vecs[ia],
                     &vecs[ib],
@@ -277,6 +353,7 @@ impl BiEncoder {
                     b,
                     self.threshold,
                     self.device_name(),
+                    trunc,
                     started,
                 ));
             }
@@ -285,9 +362,14 @@ impl BiEncoder {
     }
 }
 
+fn round3(value: f32) -> f32 {
+    (f64::from(value) * 1000.0).round() as f32 / 1000.0
+}
+
 fn build_vetoed_verdict(
     threshold: f32,
     device: &'static str,
+    reason: VetoReason,
     started: Instant,
 ) -> SimilarityVerdict {
     let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -298,10 +380,15 @@ fn build_vetoed_verdict(
         latency_ms: (latency_ms * 10.0).round() / 10.0,
         device,
         vetoed: true,
+        raw_cosine: None,
+        syntax_factor: None,
+        veto_reason: Some(reason.as_str()),
+        truncated_count: 0,
         index: None,
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn score_vectors(
     left: &[f32],
     right: &[f32],
@@ -309,10 +396,12 @@ fn score_vectors(
     second: &str,
     threshold: f32,
     device: &'static str,
+    truncated_count: u8,
     started: Instant,
 ) -> SimilarityVerdict {
     let raw = cosine(left, right);
-    let similarity = raw * syntax_factor(first, second);
+    let sf = syntax_factor(first, second);
+    let similarity = raw * sf;
     let latency_ms = started.elapsed().as_secs_f64() * 1000.0;
     SimilarityVerdict {
         decision: if similarity >= threshold {
@@ -320,11 +409,15 @@ fn score_vectors(
         } else {
             "distinct"
         },
-        similarity: (f64::from(similarity) * 1000.0).round() as f32 / 1000.0,
+        similarity: round3(similarity),
         threshold,
         latency_ms: (latency_ms * 10.0).round() / 10.0,
         device,
         vetoed: false,
+        raw_cosine: Some(round3(raw)),
+        syntax_factor: Some(round3(sf)),
+        veto_reason: None,
+        truncated_count,
         index: None,
     }
 }

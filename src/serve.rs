@@ -33,8 +33,20 @@ pub struct BatchPairPayload {
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StatsOp {
+    Stats,
+}
+
+#[derive(Debug, serde::Deserialize)]
+pub struct StatsPayload {
+    pub op: StatsOp,
+}
+
+#[derive(Debug, serde::Deserialize)]
 #[serde(untagged)]
 pub enum ServeRequest {
+    Stats(StatsPayload),
     Similarity(PairPayload),
     SimilarityBatch(BatchPairPayload),
     Embed(TextPayload),
@@ -69,6 +81,7 @@ pub fn parse_envelope(line: &str) -> Result<ServeEnvelope> {
     let envelope: ServeEnvelope =
         serde_json::from_str(line).map_err(|e| Error::Input(format!("request line: {e}")))?;
     match &envelope.payload {
+        ServeRequest::Stats(_) => {}
         ServeRequest::Similarity(pair) => validate_pair(&pair.text_a, &pair.text_b)?,
         ServeRequest::SimilarityBatch(batch) => {
             if batch.pairs.is_empty() || batch.pairs.len() > MAX_BATCH_PAIRS {
@@ -114,6 +127,7 @@ pub fn run(registry: Registry, options: ServeOptions) -> Result<()> {
             max_len: options.max_len,
             veto_mode: options.veto_mode,
             cache_capacity: options.cache_capacity,
+            task: options.task,
         },
     )?;
     if warmup {
@@ -157,6 +171,7 @@ fn dispatch_line(
     };
     let language = envelope.language.as_deref().or(default_lang);
     match envelope.payload {
+        ServeRequest::Stats(_) => Ok(serde_json::to_string(&engine.stats())?),
         ServeRequest::Similarity(pair) => {
             match engine.similarity(language, &pair.text_a, &pair.text_b) {
                 Ok((name, verdict)) => Ok(serde_json::to_string(&TaggedServeVerdict {
@@ -304,5 +319,21 @@ mod tests {
         .unwrap();
         let out = dispatch_line(&mut engine, Some("rust"), "not-json").unwrap();
         assert!(out.contains("\"decision\":\"error\""), "{out}");
+    }
+
+    #[test]
+    fn stats_op_returns_engine_stats_without_loading_model() {
+        let mut engine = JudgeEngine::from_registry(
+            Registry::load(std::path::Path::new("/nonexistent/checkpoint")).unwrap(),
+            EngineOptions {
+                preference: crate::device::DevicePreference::Cpu,
+                dtype: candle_core::DType::F32,
+                ..EngineOptions::default()
+            },
+        )
+        .unwrap();
+        let out = dispatch_line(&mut engine, None, "{\"op\":\"stats\"}").unwrap();
+        assert!(out.contains("\"max_loaded\":3"), "{out}");
+        assert!(out.contains("\"total_load_ms\":0.0"), "{out}");
     }
 }

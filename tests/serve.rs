@@ -35,6 +35,28 @@ fn serve_recovers_from_malformed_and_oversized_lines_then_exits_zero_on_eof() {
 }
 
 #[test]
+fn serve_stats_op_succeeds_without_model() {
+    let mut child = Command::new(binary())
+        .args(["serve", "--model", "/nonexistent/eg-judge-model"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn");
+    {
+        let stdin = child.stdin.as_mut().expect("stdin");
+        stdin
+            .write_all(b"{\"op\":\"stats\"}\n")
+            .expect("write stats");
+    }
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(output.status.code(), Some(0));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let line = stdout.lines().next().expect("stats line");
+    assert!(line.contains("\"max_loaded\":3"), "{line}");
+    assert!(line.contains("\"cache\":"), "{line}");
+}
+
+#[test]
 fn serve_rejects_zero_max_loaded() {
     let output = Command::new(binary())
         .args([

@@ -473,7 +473,7 @@ fn registry_index_must_be_a_regular_file() {
 fn similarity_and_embed_accept_no_cache_flag() {
     for sub in [
         vec!["similarity", "--text-a", "a", "--text-b", "b"],
-        vec!["embed", "--text", "a"],
+        vec!["embed", "--text", "a", "--task", "query"],
     ] {
         let out = Command::new(binary())
             .args(sub)

@@ -16,6 +16,7 @@ pub enum DevicePreference {
 pub struct DeviceChoice {
     pub device: Device,
     pub name: &'static str,
+    pub fallback_reason: Option<String>,
 }
 
 impl DeviceChoice {
@@ -24,38 +25,44 @@ impl DeviceChoice {
             DevicePreference::Cpu => Ok(Self {
                 device: Device::Cpu,
                 name: "cpu",
+                fallback_reason: None,
             }),
             DevicePreference::Metal => Self::metal_or_fail(),
-            DevicePreference::Auto => Ok(Self::metal_or_warn().unwrap_or(Self {
-                device: Device::Cpu,
-                name: "cpu",
-            })),
+            DevicePreference::Auto => match Self::metal_or_warn() {
+                Ok(choice) => Ok(choice),
+                Err(reason) => Ok(Self {
+                    device: Device::Cpu,
+                    name: "cpu",
+                    fallback_reason: Some(reason),
+                }),
+            },
         }
     }
 
     fn metal_or_fail() -> Result<Self> {
-        Self::metal_or_warn().ok_or_else(|| {
+        Self::metal_or_warn().map_err(|_| {
             Error::Model("Metal device requested but unavailable in this build".to_string())
         })
     }
 
     #[cfg(target_os = "macos")]
-    fn metal_or_warn() -> Option<Self> {
+    fn metal_or_warn() -> std::result::Result<Self, String> {
         match Device::new_metal(0) {
-            Ok(device) => Some(Self {
+            Ok(device) => Ok(Self {
                 device,
                 name: "metal",
+                fallback_reason: None,
             }),
             Err(err) => {
                 eprintln!("eg-judge: Metal unavailable ({err}); continuing on CPU");
-                None
+                Err(format!("metal_unavailable: {err}"))
             }
         }
     }
 
     #[cfg(not(target_os = "macos"))]
-    fn metal_or_warn() -> Option<Self> {
+    fn metal_or_warn() -> std::result::Result<Self, String> {
         eprintln!("eg-judge: Metal support is not compiled in; continuing on CPU");
-        None
+        Err("metal_not_compiled".to_string())
     }
 }

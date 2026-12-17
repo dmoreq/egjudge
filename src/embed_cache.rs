@@ -33,10 +33,22 @@ fn fnv1a64(bytes: &[u8]) -> u64 {
     hash
 }
 
+#[derive(Debug, Clone, Copy, Default, serde::Serialize)]
+pub struct CacheStats {
+    pub hits: u64,
+    pub misses: u64,
+    pub evictions: u64,
+    pub entries: usize,
+    pub capacity: usize,
+}
+
 pub struct EmbedCache {
     capacity: usize,
     order: VecDeque<CacheKey>,
     entries: HashMap<CacheKey, Vec<f32>>,
+    hits: u64,
+    misses: u64,
+    evictions: u64,
 }
 
 impl Default for EmbedCache {
@@ -51,15 +63,33 @@ impl EmbedCache {
             capacity,
             order: VecDeque::with_capacity(capacity),
             entries: HashMap::with_capacity(capacity),
+            hits: 0,
+            misses: 0,
+            evictions: 0,
+        }
+    }
+
+    pub fn stats(&self) -> CacheStats {
+        CacheStats {
+            hits: self.hits,
+            misses: self.misses,
+            evictions: self.evictions,
+            entries: self.entries.len(),
+            capacity: self.capacity,
         }
     }
 
     pub fn get(&mut self, text: &str, max_len: usize) -> Option<Vec<f32>> {
         if self.capacity == 0 {
+            self.misses += 1;
             return None;
         }
         let key = CacheKey::new(text, max_len);
-        let value = self.entries.get(&key)?.clone();
+        let Some(value) = self.entries.get(&key).cloned() else {
+            self.misses += 1;
+            return None;
+        };
+        self.hits += 1;
         self.touch(key);
         Some(value)
     }
@@ -77,6 +107,7 @@ impl EmbedCache {
         if self.order.len() >= self.capacity {
             if let Some(oldest) = self.order.pop_front() {
                 self.entries.remove(&oldest);
+                self.evictions += 1;
             }
         }
         self.order.push_back(key);

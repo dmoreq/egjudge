@@ -13,6 +13,22 @@ use crate::syntax::DEFAULT_BI_MAX_LEN;
 /// Language served when the registry has no `index.json`.
 pub const FALLBACK_LANGUAGE: &str = "python";
 
+/// Default calibrated similarity threshold for a known language.
+pub fn default_language_threshold(lang: &str) -> f32 {
+    match lang {
+        "typescript" | "javascript" => 0.65,
+        _ => 0.5,
+    }
+}
+
+/// Default bi-encoder token budget for a known language.
+pub fn default_language_max_len(lang: &str) -> usize {
+    match lang {
+        "typescript" | "javascript" => 1024,
+        _ => DEFAULT_BI_MAX_LEN,
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct LanguageSpec {
     pub dir: String,
@@ -142,8 +158,12 @@ impl Registry {
             self.root.join(&spec.dir)
         };
         let ckpt = spec.checkpoint.as_deref().unwrap_or(spec.dir.as_str());
-        let thresh = spec.threshold.unwrap_or(0.5);
-        let mlen = spec.max_len.unwrap_or(DEFAULT_BI_MAX_LEN);
+        let thresh = spec
+            .threshold
+            .unwrap_or_else(|| default_language_threshold(name));
+        let mlen = spec
+            .max_len
+            .unwrap_or_else(|| default_language_max_len(name));
         let weights_stamp = file_stamp(&dir.join("model.safetensors"));
         let lazy_stamp = file_stamp(&dir.join("lazy.json"));
         let model_stamp = format!(
@@ -186,7 +206,9 @@ impl Registry {
                 dir: spec.dir.as_str(),
                 checkpoint: spec.checkpoint.as_deref(),
                 threshold: spec.threshold.map(round_threshold),
-                max_len: spec.max_len.unwrap_or(DEFAULT_BI_MAX_LEN),
+                max_len: spec
+                    .max_len
+                    .unwrap_or_else(|| default_language_max_len(name.as_str())),
                 default: name.as_str() == default,
             })
             .collect();

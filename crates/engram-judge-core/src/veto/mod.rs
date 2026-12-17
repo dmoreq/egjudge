@@ -31,6 +31,19 @@ impl VetoReason {
     pub fn is_vetoed(self) -> bool {
         !matches!(self, Self::None)
     }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::SingleSiteMutant => "single_site_mutant",
+            Self::ControlFlowDivergence => "control_flow_divergence",
+        }
+    }
+}
+
+/// Alias for `check_veto` returning the structured `VetoReason`.
+pub fn check_veto_reason(left: &str, right: &str, lang: &str, mode: VetoMode) -> VetoReason {
+    check_veto(left, right, lang, mode)
 }
 
 /// `true` when the two snippets share >= 85% of their normalized token frame

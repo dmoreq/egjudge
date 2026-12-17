@@ -103,6 +103,7 @@ fn dispatch(
             no_veto,
             veto_mode,
             no_cache,
+            task,
             ..
         } => crate::serve::run(
             registry.clone(),
@@ -116,6 +117,7 @@ fn dispatch(
                 warmup: *warmup,
                 veto_mode: resolve_veto(*no_veto, *veto_mode),
                 cache_capacity: if *no_cache { 0 } else { 2048 },
+                task: crate::bi_encoder::EmbedTask::from(*task),
             },
         ),
     }
@@ -136,6 +138,8 @@ pub struct ServeOptions {
     pub veto_mode: VetoMode,
     /// Embedding cache capacity (`0` disables caching).
     pub cache_capacity: usize,
+    /// Task prefix selector for `embed` / `embed_batch` requests.
+    pub task: crate::bi_encoder::EmbedTask,
 }
 
 fn similarity_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
@@ -197,10 +201,12 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         stdin,
         max_len: _,
         no_cache,
+        task,
     } = command
     else {
         unreachable!("embed_command called with another subcommand")
     };
+    let embed_task = crate::bi_encoder::EmbedTask::from(*task);
     if *stdin {
         let texts = batch::read_stdin_texts()?;
         let mut encoder = cfg.load_encoder(None)?;
@@ -209,13 +215,19 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
         }
         let multi = texts.len() > 1;
         let refs: Vec<&str> = texts.iter().map(String::as_str).collect();
-        let embeddings = encoder.embed_batch(&refs)?;
-        for (index, embedding) in embeddings.into_iter().enumerate() {
+        let batch = encoder.embed_batch_tracked(embed_task, &refs)?;
+        for (index, (embedding, truncated)) in batch
+            .embeddings
+            .into_iter()
+            .zip(batch.truncated)
+            .enumerate()
+        {
             let verdict = crate::bi_encoder::EmbedVerdict {
                 dim: embedding.len(),
                 device: encoder.device_name(),
                 checkpoint: encoder.checkpoint().to_string(),
                 embedding,
+                truncated,
                 index: multi.then_some(index),
             };
             print_verdict(cfg, &verdict)?;
@@ -228,7 +240,7 @@ fn embed_command(cfg: &LoadConfig, command: &Command) -> Result<()> {
     if *no_cache {
         encoder.set_cache_capacity(0);
     }
-    let verdict = encoder.embed_verdict(&value, None)?;
+    let verdict = encoder.embed_verdict_with_task(embed_task, &value, None)?;
     print_verdict(cfg, &verdict)
 }
 
@@ -256,6 +268,7 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
     emit(
         &json!({
             "device": choice.name,
+            "fallback_reason": choice.fallback_reason,
             "language": cfg.language.name,
             "model": cfg.language.dir.display().to_string(),
             "checkpoint": cfg.language.checkpoint,

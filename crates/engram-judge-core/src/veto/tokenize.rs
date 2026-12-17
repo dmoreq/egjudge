@@ -365,7 +365,13 @@ pub(super) fn tokenize(text: &str, lang: &str) -> Vec<String> {
             let (tok, next_i) =
                 scan_triple_quoted(&chars, q_idx).unwrap_or_else(|| scan_quoted(&chars, q_idx));
             if is_f && tok.len() >= 2 {
-                emit_fstring_tokens(&tok[1..tok.len() - 1], &mut out);
+                let trim =
+                    if tok.len() >= 6 && (tok.starts_with("\"\"\"") || tok.starts_with("'''")) {
+                        3
+                    } else {
+                        1
+                    };
+                emit_fstring_tokens(&tok[trim..tok.len() - trim], &mut out);
             } else {
                 push_string_token(&mut out, tok, true);
             }
@@ -438,4 +444,19 @@ fn normalize(tokens: Vec<String>) -> Vec<String> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_snippet;
+
+    #[test]
+    fn python_fstring_inner_expressions_emit_tokens() {
+        let a = normalize_snippet("return f\"val={x + 1}\"", "python");
+        let b = normalize_snippet("return f\"val={x - 1}\"", "python");
+        assert_ne!(a, b);
+        let c = normalize_snippet("return f\"\"\"val={x + 1}\"\"\"", "python");
+        let d = normalize_snippet("return f\"\"\"val={x - 1}\"\"\"", "python");
+        assert_ne!(c, d);
+    }
 }

@@ -78,9 +78,11 @@ One checkpoint per source language. The model root (`$EG_ENGRAM_MODELS`, default
 
 - `similarity`: `{"language": "...", "decision": "duplicate"|"distinct", "similarity": <f32>, "threshold": <f32>, "latency_ms": <f64>, "device": "metal"|"cpu", "index": <usize?>}`
 - `embed`: `{"language": "...", "dim": <usize>, "device": "metal"|"cpu", "checkpoint": "...", "embedding": [<f32>, ...], "index": <usize?>}`
+- `serve` pair (`{"text_a": "...", "text_b": "..."}`) / batch (`{"pairs": [{"text_a": "...", "text_b": "..."}, ...]}`): returns `SimilarityVerdict` (or `{"language": "...", "verdicts": [...]}`) with optional telemetry fields `raw_cosine`, `syntax_factor`, `veto_reason`, `truncated_count`.
+- `serve` stats (`{"op": "stats"}`): returns `{"device", "fallback_reason", "max_loaded", "loaded_languages", "loads", "evictions", "total_load_ms", "load_ms", "cache": {"hits", "misses", "evictions", "entries", "capacity"}}` without loading weights (`--max-loaded` defaults to `3`).
 - `serve` batch (`{"texts": [...]}`): `{"language": "...", "embeddings": [[<f32>, ...], ...]}`
 - `languages`: `{"schema": 1, "root": "...", "default": "...", "languages": [{"language", "dir", "checkpoint", "threshold", "max_len", "default"}]}`
-- `device-info`: `{"device", "language", "model", "checkpoint", "recipe_threshold", "effective_threshold", "max_len"}`
+- `device-info`: `{"device", "fallback_reason", "language", "model", "checkpoint", "recipe_threshold", "effective_threshold", "max_len"}`
 
 ## Syntax Penalty & Threshold Resolution
 

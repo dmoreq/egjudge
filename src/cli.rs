@@ -40,6 +40,24 @@ impl From<CliVetoMode> for VetoMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub enum CliEmbedTask {
+    #[default]
+    Code,
+    Query,
+    Memory,
+}
+
+impl From<CliEmbedTask> for crate::bi_encoder::EmbedTask {
+    fn from(value: CliEmbedTask) -> Self {
+        match value {
+            CliEmbedTask::Code => Self::Code,
+            CliEmbedTask::Query => Self::Query,
+            CliEmbedTask::Memory => Self::Memory,
+        }
+    }
+}
+
 #[derive(Debug, Parser)]
 #[command(
     name = "eg-judge",
@@ -121,6 +139,9 @@ pub enum Command {
         /// Disable in-process embedding cache
         #[arg(long)]
         no_cache: bool,
+        /// Task prefix selector for multi-task v4 checkpoints
+        #[arg(long, value_enum, default_value_t = CliEmbedTask::Code)]
+        task: CliEmbedTask,
     },
     /// Serve verdicts over a persistent stdio pipe (one request line, one
     /// verdict line, repeated until EOF)
@@ -129,7 +150,7 @@ pub enum Command {
         #[arg(long, value_name = "N")]
         max_len: Option<usize>,
         /// Upper bound on simultaneously loaded checkpoints, evicted LRU-first
-        #[arg(long, value_name = "N", default_value_t = 2)]
+        #[arg(long, value_name = "N", default_value_t = 3)]
         max_loaded: usize,
         /// Preload the served language and run one forward pass before reading stdin
         #[arg(long)]
@@ -143,6 +164,9 @@ pub enum Command {
         /// Disable in-process embedding cache
         #[arg(long)]
         no_cache: bool,
+        /// Task prefix selector for multi-task v4 checkpoints
+        #[arg(long, value_enum, default_value_t = CliEmbedTask::Code)]
+        task: CliEmbedTask,
     },
     /// List installed languages, their checkpoints and thresholds
     Languages,

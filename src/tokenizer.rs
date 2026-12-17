@@ -18,6 +18,12 @@ pub struct PromptTokenizer {
     pub sep_id: u32,
 }
 
+/// Encoded prompt token IDs plus whether truncation occurred at `max_len`.
+pub struct EncodedPrompt {
+    pub ids: Vec<u32>,
+    pub truncated: bool,
+}
+
 impl PromptTokenizer {
     pub fn load(dir: &Path, cfg: &EncoderConfig) -> Result<Self> {
         let path = dir.join("tokenizer").join("tokenizer.json");
@@ -67,14 +73,31 @@ impl PromptTokenizer {
 
     /// BERT-style encoding for the bi-encoder path: `[CLS] tokens [SEP]`, truncated to `max_len`.
     pub fn encode_with_specials(&self, text: &str, max_len: usize) -> Result<Vec<u32>> {
+        Ok(self.encode_with_specials_tracked(text, max_len)?.ids)
+    }
+
+    /// Like `encode_with_specials`, also returning whether tokens were truncated.
+    pub fn encode_with_specials_tracked(
+        &self,
+        text: &str,
+        max_len: usize,
+    ) -> Result<EncodedPrompt> {
         let mut ids = self.encode(text)?;
-        ids.truncate(max_len.saturating_sub(2).max(1));
+        let budget = max_len.saturating_sub(2).max(1);
+        let mut truncated = ids.len() > budget;
+        ids.truncate(budget);
         let mut out = Vec::with_capacity(ids.len() + 2);
         out.push(self.cls_id);
         out.extend(ids);
         out.push(self.sep_id);
-        out.truncate(max_len);
-        Ok(out)
+        if out.len() > max_len {
+            out.truncate(max_len);
+            truncated = true;
+        }
+        Ok(EncodedPrompt {
+            ids: out,
+            truncated,
+        })
     }
 }
 

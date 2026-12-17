@@ -2,13 +2,16 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
+use std::time::Instant;
 
 use engram_judge_core::languages::Registry;
 use engram_judge_core::syntax::{syntax_factor, DEFAULT_BI_MAX_LEN};
-use engram_judge_core::veto::{check_veto, VetoMode};
+use engram_judge_core::veto::{check_veto_reason, VetoMode};
+use serde::Serialize;
 
 use crate::bi_encoder::{BiEncoder, EmbedTask, EmbedVerdict, SimilarityVerdict};
 use crate::device::{DeviceChoice, DevicePreference};
+use crate::embed_cache::CacheStats;
 use crate::error::{Error, Result};
 
 pub const DEFAULT_THRESHOLD: f32 = 0.5;
@@ -30,6 +33,7 @@ pub struct EngineOptions {
     pub max_len: Option<usize>,
     pub veto_mode: VetoMode,
     pub cache_capacity: usize,
+    pub task: EmbedTask,
 }
 
 impl Default for EngineOptions {
@@ -37,13 +41,28 @@ impl Default for EngineOptions {
         Self {
             preference: DevicePreference::Auto,
             dtype: candle_core::DType::F16,
-            max_loaded: 2,
+            max_loaded: 3,
             recipe_threshold: None,
             max_len: None,
             veto_mode: VetoMode::SingleSite,
             cache_capacity: 2048,
+            task: EmbedTask::Code,
         }
     }
+}
+
+#[derive(Debug, Serialize)]
+pub struct EngineStats {
+    pub device: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fallback_reason: Option<String>,
+    pub max_loaded: usize,
+    pub loaded_languages: Vec<String>,
+    pub loads: u64,
+    pub evictions: u64,
+    pub total_load_ms: f64,
+    pub load_ms: HashMap<String, f64>,
+    pub cache: CacheStats,
 }
 
 /// Key bookkeeping for the encoder cache. `load` happens before eviction, so peak
@@ -72,10 +91,12 @@ impl Lru {
     }
 }
 
-fn admit<V>(loaded: &mut HashMap<String, V>, lru: &mut Lru, name: &str) {
+fn admit<V>(loaded: &mut HashMap<String, V>, lru: &mut Lru, name: &str) -> bool {
     if let Some(evict) = lru.touch(name) {
         loaded.remove(&evict);
+        return true;
     }
+    false
 }
 
 pub struct JudgeEngine {
@@ -84,6 +105,10 @@ pub struct JudgeEngine {
     device: Option<DeviceChoice>,
     loaded: HashMap<String, BiEncoder>,
     lru: Lru,
+    loads: u64,
+    evictions: u64,
+    load_ms: HashMap<String, f64>,
+    total_load_ms: f64,
 }
 
 impl JudgeEngine {
@@ -108,6 +133,10 @@ impl JudgeEngine {
             device: None,
             loaded: HashMap::new(),
             lru,
+            loads: 0,
+            evictions: 0,
+            load_ms: HashMap::new(),
+            total_load_ms: 0.0,
         })
     }
 
@@ -136,6 +165,7 @@ impl JudgeEngine {
         let language = self.registry.resolve(requested)?;
         let name = language.name.clone();
         if !self.loaded.contains_key(&name) {
+            let started = Instant::now();
             if self.device.is_none() {
                 self.device = Some(DeviceChoice::select(self.options.preference)?);
             }
@@ -152,16 +182,48 @@ impl JudgeEngine {
                 max_len,
             )?;
             encoder.set_cache_capacity(self.options.cache_capacity);
+            let elapsed_ms = ((started.elapsed().as_secs_f64() * 1000.0) * 10.0).round() / 10.0;
+            self.total_load_ms = ((self.total_load_ms + elapsed_ms) * 10.0).round() / 10.0;
+            self.load_ms.insert(name.clone(), elapsed_ms);
+            self.loads += 1;
             self.loaded.insert(name.clone(), encoder);
         }
-        admit(&mut self.loaded, &mut self.lru, &name);
+        if admit(&mut self.loaded, &mut self.lru, &name) {
+            self.evictions += 1;
+        }
         let encoder = self.loaded.get_mut(&name).expect("just inserted");
         Ok((name, encoder))
     }
 
+    pub fn stats(&self) -> EngineStats {
+        let mut cache = CacheStats {
+            capacity: self.options.cache_capacity,
+            ..CacheStats::default()
+        };
+        for encoder in self.loaded.values() {
+            let s = encoder.cache_stats();
+            cache.hits += s.hits;
+            cache.misses += s.misses;
+            cache.evictions += s.evictions;
+            cache.entries += s.entries;
+        }
+        EngineStats {
+            device: self.device.as_ref().map(|d| d.name),
+            fallback_reason: self.device.as_ref().and_then(|d| d.fallback_reason.clone()),
+            max_loaded: self.options.max_loaded,
+            loaded_languages: self.lru.order.iter().cloned().collect(),
+            loads: self.loads,
+            evictions: self.evictions,
+            total_load_ms: self.total_load_ms,
+            load_ms: self.load_ms.clone(),
+            cache,
+        }
+    }
+
     pub fn embed(&mut self, lang: Option<&str>, text: &str) -> Result<(String, EmbedVerdict)> {
+        let task = self.options.task;
         let (name, encoder) = self.encoder_for(lang)?;
-        let verdict = encoder.embed_verdict(text, None)?;
+        let verdict = encoder.embed_verdict_with_task(task, text, None)?;
         Ok((name, verdict))
     }
 
@@ -180,8 +242,9 @@ impl JudgeEngine {
         lang: Option<&str>,
         texts: &[&str],
     ) -> Result<(String, Vec<Vec<f32>>)> {
+        let task = self.options.task;
         let (name, encoder) = self.encoder_for(lang)?;
-        let vecs = encoder.embed_batch(texts)?;
+        let vecs = encoder.embed_batch_with_task(task, texts)?;
         Ok((name, vecs))
     }
 
@@ -234,7 +297,8 @@ impl JudgeEngine {
         }
         let language = self.registry.resolve(lang)?;
         let threshold = resolve_threshold(None, language.threshold, self.options.recipe_threshold);
-        if check_veto(a, b, &language.name, self.options.veto_mode).is_vetoed() {
+        let reason = check_veto_reason(a, b, &language.name, self.options.veto_mode);
+        if reason.is_vetoed() {
             return Ok((
                 language.name,
                 SimilarityVerdict {
@@ -244,11 +308,17 @@ impl JudgeEngine {
                     latency_ms: 0.0,
                     device: "precomputed",
                     vetoed: true,
+                    raw_cosine: None,
+                    syntax_factor: None,
+                    veto_reason: Some(reason.as_str()),
+                    truncated_count: 0,
                     index: None,
                 },
             ));
         }
-        let similarity = raw_cosine.clamp(-1.0, 1.0) * syntax_factor(a, b);
+        let raw = raw_cosine.clamp(-1.0, 1.0);
+        let sf = syntax_factor(a, b);
+        let similarity = raw * sf;
         Ok((
             language.name,
             SimilarityVerdict {
@@ -262,6 +332,10 @@ impl JudgeEngine {
                 latency_ms: 0.0,
                 device: "precomputed",
                 vetoed: false,
+                raw_cosine: Some((f64::from(raw) * 1000.0).round() as f32 / 1000.0),
+                syntax_factor: Some((f64::from(sf) * 1000.0).round() as f32 / 1000.0),
+                veto_reason: None,
+                truncated_count: 0,
                 index: None,
             },
         ))
