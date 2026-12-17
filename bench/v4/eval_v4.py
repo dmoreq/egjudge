@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -26,13 +27,15 @@ from analyze_results import confusion, mcnemar, percentile, roc_auc  # noqa: E40
 from holm_adjust import holm  # noqa: E402
 
 
-def _models_dir() -> Path:
+def _models_dir(model_arg: str | None = None) -> Path:
+    if model_arg:
+        return Path(model_arg)
     env_dir = os.environ.get("EG_ENGRAM_MODELS")
     return Path(env_dir) if env_dir else Path.home() / ".engram" / "judge" / "models"
 
 
-def _checkpoint_meta() -> dict[str, dict]:
-    mdir = _models_dir()
+def _checkpoint_meta(model_arg: str | None = None) -> dict[str, dict]:
+    mdir = _models_dir(model_arg)
     idx_path = mdir / "index.json"
     meta: dict[str, dict] = {}
     if not idx_path.is_file():
@@ -56,22 +59,24 @@ def _parse_rss_mb(stderr: str) -> float | None:
     return round(int(m.group(1)) / (1024 * 1024), 1) if m else None
 
 
-def _run_similarity(lang: str, rows: list[dict], flags: list[str], device: str = "metal") -> tuple[list[dict], float | None, float]:
+def _run_similarity(lang: str, rows: list[dict], flags: list[str], device: str = "metal", model_dir: str | None = None) -> tuple[list[dict], float | None, float]:
     payload = "\n".join(json.dumps({"text_a": r["text_a"], "text_b": r["text_b"]}) for r in rows) + "\n"
-    cmd = ["/usr/bin/time", "-l", str(BIN), "similarity", "--stdin", "--language", lang, "--device", device] + flags
+    m_flags = ["--model", model_dir] if model_dir else []
+    cmd = ["/usr/bin/time", "-l", str(BIN), "similarity", "--stdin", "--language", lang, "--device", device] + m_flags + flags
     proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, check=True)
-    verdicts = [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
+    verdicts = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
     assert len(verdicts) == len(rows), f"{len(verdicts)} != {len(rows)}"
     batch_wall_ms = float(verdicts[0]["latency_ms"]) if verdicts else 0.0
     ms_per_pair = round(batch_wall_ms / max(1, len(rows)), 2)
     return verdicts, _parse_rss_mb(proc.stderr), ms_per_pair
 
 
-def _run_serve_pairs(lang: str, rows: list[dict], flags: list[str], device: str = "metal") -> tuple[list[dict], float | None]:
+def _run_serve_pairs(lang: str, rows: list[dict], flags: list[str], device: str = "metal", model_dir: str | None = None) -> tuple[list[dict], float | None]:
     payload = "\n".join(json.dumps({"language": lang, "text_a": r["text_a"], "text_b": r["text_b"]}) for r in rows) + "\n"
-    cmd = ["/usr/bin/time", "-l", str(BIN), "serve", "--warmup", "--language", lang, "--device", device] + flags
+    m_flags = ["--model", model_dir] if model_dir else []
+    cmd = ["/usr/bin/time", "-l", str(BIN), "serve", "--warmup", "--language", lang, "--device", device] + m_flags + flags
     proc = subprocess.run(cmd, input=payload, capture_output=True, text=True, check=True)
-    verdicts = [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
+    verdicts = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
     assert len(verdicts) == len(rows), f"{len(verdicts)} != {len(rows)}"
     return verdicts, _parse_rss_mb(proc.stderr)
 
@@ -132,23 +137,25 @@ def _bm25_rank(query: str, corpus_toks: list[list[str]], idf: dict[str, float], 
     return scored
 
 
-def _embed_texts(lang: str, texts: list[str]) -> list[list[float]]:
+def _embed_texts(lang: str, texts: list[str], task: str = "code", model_dir: str | None = None) -> list[list[float]]:
     out = []
+    m_flags = ["--model", model_dir] if model_dir else []
+    base_cmd = [str(BIN), "embed", "--stdin", "--language", lang, "--task", task] + m_flags
     # Batch in chunks under 1 MiB
     chunk: list[str] = []
     chunk_bytes = 0
     for t in texts:
         line = json.dumps({"text": t}) + "\n"
         if chunk and chunk_bytes + len(line.encode("utf-8")) > 700_000:
-            proc = subprocess.run([str(BIN), "embed", "--stdin", "--language", lang], input="".join(chunk), capture_output=True, text=True, check=True)
-            out.extend(json.loads(l)["embedding"] for l in proc.stdout.splitlines() if l.strip())
+            proc = subprocess.run(base_cmd, input="".join(chunk), capture_output=True, text=True, check=True)
+            out.extend(json.loads(line)["embedding"] for line in proc.stdout.splitlines() if line.strip())
             chunk = []
             chunk_bytes = 0
         chunk.append(line)
         chunk_bytes += len(line.encode("utf-8"))
     if chunk:
-        proc = subprocess.run([str(BIN), "embed", "--stdin", "--language", lang], input="".join(chunk), capture_output=True, text=True, check=True)
-        out.extend(json.loads(l)["embedding"] for l in proc.stdout.splitlines() if l.strip())
+        proc = subprocess.run(base_cmd, input="".join(chunk), capture_output=True, text=True, check=True)
+        out.extend(json.loads(line)["embedding"] for line in proc.stdout.splitlines() if line.strip())
     return out
 
 
@@ -169,13 +176,15 @@ def _build_bm25_index(corpus: list[dict]) -> tuple[list[list[str]], dict[str, fl
     return corpus_toks, idf, avgdl
 
 
-def _embed_by_language(items: list[dict], text_key: str, default_lang: str) -> list[list[float]]:
+def _embed_by_language(
+    items: list[dict], text_key: str, default_lang: str, task: str = "code", model_dir: str | None = None
+) -> list[list[float]]:
     grouped: dict[str, list[tuple[int, str]]] = defaultdict(list)
     for i, item in enumerate(items):
         grouped[item.get("language", default_lang)].append((i, item[text_key]))
     out: list[list[float]] = [[] for _ in items]
     for lang, batch in grouped.items():
-        vecs = _embed_texts(lang, [t for _, t in batch])
+        vecs = _embed_texts(lang, [t for _, t in batch], task=task, model_dir=model_dir)
         for (i, _), v in zip(batch, vecs):
             out[i] = v
     return out
@@ -200,13 +209,13 @@ def _score_ranking(order: list[int], rel: set[int]) -> tuple[float, float, float
     return mrr, (dcg / idcg if idcg else 0.0), r5, (1.0 if not order else 0.0)
 
 
-def _eval_retrieval(path: Path, default_lang: str) -> dict:
+def _eval_retrieval(path: Path, default_lang: str, corpus_task: str = "code", model_dir: str | None = None) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     queries, corpus = data["queries"], data["corpus"]
     doc_idx = {d["doc_id"]: i for i, d in enumerate(corpus)}
     corpus_toks, idf, avgdl = _build_bm25_index(corpus)
-    doc_vecs_384 = _embed_by_language(corpus, "text", default_lang)
-    q_vecs_384 = _embed_by_language(queries, "query", default_lang)
+    doc_vecs_384 = _embed_by_language(corpus, "text", default_lang, task=corpus_task, model_dir=model_dir)
+    q_vecs_384 = _embed_by_language(queries, "query", default_lang, task="query", model_dir=model_dir)
     doc_vecs_128 = [_trunc_renorm(v, 128) for v in doc_vecs_384]
 
     arms = ("bm25", "dense_384", "dense_128", "rrf_384", "rrf_128")
@@ -248,6 +257,12 @@ def _eval_retrieval(path: Path, default_lang: str) -> dict:
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Phase 2/3 v4 evaluation harness")
+    parser.add_argument("--model", default=None, help="Override model registry directory")
+    parser.add_argument("--out", default=str(HERE / "v3_baseline_summary.json"), help="Output summary JSON path")
+    args = parser.parse_args()
+    model_dir: str | None = args.model
+
     datasets = [
         ("track_a_python", "python", ROOT / "bench" / "datasets" / "python_all.jsonl"),
         ("track_a_rust", "rust", ROOT / "bench" / "datasets" / "rust_all.jsonl"),
@@ -263,19 +278,19 @@ def main() -> int:
         "A1_single_site": {"flags": ["--veto-mode", "single-site", "--no-cache"], "veto_mode": "single-site"},
         "A2_structural": {"flags": ["--veto-mode", "structural", "--no-cache"], "veto_mode": "structural"},
     }
-    ckpt_meta = _checkpoint_meta()
+    ckpt_meta = _checkpoint_meta(model_dir)
 
     ablation: dict[str, dict] = {}
     raw_verdicts: dict[tuple[str, str], list[dict]] = {}
     loaded_rows: dict[str, list[dict]] = {}
 
     for dname, lang, path in datasets:
-        rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines() if l.strip()]
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
         loaded_rows[dname] = rows
         ablation[dname] = {}
         cmeta = ckpt_meta.get(lang, {})
         for aname, cfg in arms.items():
-            verdicts, rss, ms_per_pair = _run_similarity(lang, rows, cfg["flags"], device="metal")
+            verdicts, rss, ms_per_pair = _run_similarity(lang, rows, cfg["flags"], device="metal", model_dir=model_dir)
             raw_verdicts[(dname, aname)] = verdicts
             ablation[dname][aname] = {
                 "protocol": {
@@ -300,8 +315,8 @@ def main() -> int:
         cmeta = ckpt_meta.get(lang, {})
         cold_vs_warm[dname] = {}
         for dev in ("metal", "cpu"):
-            vc, rss_c = _run_serve_pairs(lang, rows, ["--veto-mode", "single-site", "--no-cache"], device=dev)
-            vw, rss_w = _run_serve_pairs(lang, rows, ["--veto-mode", "single-site"], device=dev)
+            vc, rss_c = _run_serve_pairs(lang, rows, ["--veto-mode", "single-site", "--no-cache"], device=dev, model_dir=model_dir)
+            vw, rss_w = _run_serve_pairs(lang, rows, ["--veto-mode", "single-site"], device=dev, model_dir=model_dir)
             cold_vs_warm[dname][dev] = {
                 "protocol": {
                     "language": lang,
@@ -328,8 +343,8 @@ def main() -> int:
         t["p_raw"] = round(t["p_raw"], 6)
 
     retrieval = {
-        "nl_retrieval_code": _eval_retrieval(HERE / "datasets" / "nl_retrieval_code.json", "python"),
-        "nl_retrieval_memory": _eval_retrieval(HERE / "datasets" / "nl_retrieval_memory.json", "python"),
+        "nl_retrieval_code": _eval_retrieval(HERE / "datasets" / "nl_retrieval_code.json", "python", corpus_task="code", model_dir=model_dir),
+        "nl_retrieval_memory": _eval_retrieval(HERE / "datasets" / "nl_retrieval_memory.json", "python", corpus_task="memory", model_dir=model_dir),
     }
 
     summary = {
@@ -342,7 +357,7 @@ def main() -> int:
         "mcnemar_holm": p_tests,
         "retrieval_v3_zero_shot": retrieval,
     }
-    out_path = HERE / "v3_baseline_summary.json"
+    out_path = Path(args.out)
     out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {out_path}")
     return 0

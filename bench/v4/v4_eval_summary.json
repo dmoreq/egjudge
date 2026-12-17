@@ -1,0 +1,1208 @@
+{
+  "checkpoints": {
+    "rust": {
+      "checkpoint": "engram/rust-6l-v4",
+      "threshold": 0.63,
+      "disk_size_mb": 27.93
+    },
+    "typescript": {
+      "checkpoint": "engram/typescript-6l-v4",
+      "threshold": 0.355,
+      "disk_size_mb": 27.93
+    },
+    "python": {
+      "checkpoint": "engram/python-6l-v4",
+      "threshold": 0.555,
+      "disk_size_mb": 27.93
+    }
+  },
+  "yagni_pruned_arms": {
+    "A3_late_interaction": "Pruned per Phase 2 YAGNI gate: +0.0 pp on s4_structural_{python,rust} (0.6667 vs 0.6667) and -1.54 pp regression on track_a_python S1 (0.9796 vs 0.9950)."
+  },
+  "cold_vs_warm_track_a": {
+    "track_a_python": {
+      "metal": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "single-site",
+          "device": "metal",
+          "mode": "serve --warmup (per-pair NDJSON)"
+        },
+        "disk_size_mb": 27.93,
+        "cold": {
+          "peak_rss_mb": 115.8,
+          "slices": {
+            "s1_semantic": {
+              "n": 200,
+              "f1": 0.995,
+              "auc": 0.9993,
+              "precision": 0.9901,
+              "recall": 1.0,
+              "p50_ms_per_pair": 5.7,
+              "p95_ms_per_pair": 18.31
+            },
+            "s4_near_miss": {
+              "n": 80,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 2.9,
+              "p95_ms_per_pair": 25.9
+            },
+            "s5_boilerplate": {
+              "n": 39,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 4.3,
+              "p95_ms_per_pair": 5.6
+            }
+          }
+        },
+        "warm": {
+          "peak_rss_mb": 116.8,
+          "slices": {
+            "s1_semantic": {
+              "n": 200,
+              "f1": 0.995,
+              "auc": 0.9993,
+              "precision": 0.9901,
+              "recall": 1.0,
+              "p50_ms_per_pair": 2.85,
+              "p95_ms_per_pair": 12.82
+            },
+            "s4_near_miss": {
+              "n": 80,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 15.94
+            },
+            "s5_boilerplate": {
+              "n": 39,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 4.94
+            }
+          }
+        }
+      },
+      "cpu": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "single-site",
+          "device": "cpu",
+          "mode": "serve --warmup (per-pair NDJSON)"
+        },
+        "disk_size_mb": 27.93,
+        "cold": {
+          "peak_rss_mb": 128.1,
+          "slices": {
+            "s1_semantic": {
+              "n": 200,
+              "f1": 0.995,
+              "auc": 0.9994,
+              "precision": 0.9901,
+              "recall": 1.0,
+              "p50_ms_per_pair": 28.4,
+              "p95_ms_per_pair": 81.81
+            },
+            "s4_near_miss": {
+              "n": 80,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 7.95,
+              "p95_ms_per_pair": 190.87
+            },
+            "s5_boilerplate": {
+              "n": 39,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 21.1,
+              "p95_ms_per_pair": 30.53
+            }
+          }
+        },
+        "warm": {
+          "peak_rss_mb": 128.0,
+          "slices": {
+            "s1_semantic": {
+              "n": 200,
+              "f1": 0.995,
+              "auc": 0.9994,
+              "precision": 0.9901,
+              "recall": 1.0,
+              "p50_ms_per_pair": 11.15,
+              "p95_ms_per_pair": 56.99
+            },
+            "s4_near_miss": {
+              "n": 80,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 72.07
+            },
+            "s5_boilerplate": {
+              "n": 39,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 23.38
+            }
+          }
+        }
+      }
+    },
+    "track_a_rust": {
+      "metal": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "single-site",
+          "device": "metal",
+          "mode": "serve --warmup (per-pair NDJSON)"
+        },
+        "disk_size_mb": 27.93,
+        "cold": {
+          "peak_rss_mb": 116.9,
+          "slices": {
+            "s1_semantic": {
+              "n": 60,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 5.1,
+              "p95_ms_per_pair": 11.04
+            },
+            "s4_near_miss": {
+              "n": 16,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 7.6
+            },
+            "s5_boilerplate": {
+              "n": 13,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 4.9,
+              "p95_ms_per_pair": 6.28
+            }
+          }
+        },
+        "warm": {
+          "peak_rss_mb": 117.4,
+          "slices": {
+            "s1_semantic": {
+              "n": 60,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.9,
+              "p95_ms_per_pair": 6.3
+            },
+            "s4_near_miss": {
+              "n": 16,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 0.0
+            },
+            "s5_boilerplate": {
+              "n": 13,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 2.04
+            }
+          }
+        }
+      },
+      "cpu": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "single-site",
+          "device": "cpu",
+          "mode": "serve --warmup (per-pair NDJSON)"
+        },
+        "disk_size_mb": 27.93,
+        "cold": {
+          "peak_rss_mb": 109.5,
+          "slices": {
+            "s1_semantic": {
+              "n": 60,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 23.05,
+              "p95_ms_per_pair": 51.44
+            },
+            "s4_near_miss": {
+              "n": 16,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 39.73
+            },
+            "s5_boilerplate": {
+              "n": 13,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 23.7,
+              "p95_ms_per_pair": 34.24
+            }
+          }
+        },
+        "warm": {
+          "peak_rss_mb": 114.6,
+          "slices": {
+            "s1_semantic": {
+              "n": 60,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 3.7,
+              "p95_ms_per_pair": 28.94
+            },
+            "s4_near_miss": {
+              "n": 16,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 0.0
+            },
+            "s5_boilerplate": {
+              "n": 13,
+              "f1": 1.0,
+              "auc": 1.0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "p50_ms_per_pair": 0.0,
+              "p95_ms_per_pair": 9.36
+            }
+          }
+        }
+      }
+    }
+  },
+  "ablation_cold": {
+    "track_a_python": {
+      "A0_p1": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.7,
+        "ms_per_pair": 38.53,
+        "slices": {
+          "s1_semantic": {
+            "n": 200,
+            "f1": 0.995,
+            "auc": 0.9993,
+            "precision": 0.9901,
+            "recall": 1.0
+          },
+          "s4_near_miss": {
+            "n": 80,
+            "f1": 0.6667,
+            "auc": 0.4675,
+            "precision": 0.5,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 39,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 118.0,
+        "ms_per_pair": 2.98,
+        "slices": {
+          "s1_semantic": {
+            "n": 200,
+            "f1": 0.995,
+            "auc": 0.9993,
+            "precision": 0.9901,
+            "recall": 1.0
+          },
+          "s4_near_miss": {
+            "n": 80,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 39,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.5,
+        "ms_per_pair": 2.79,
+        "slices": {
+          "s1_semantic": {
+            "n": 200,
+            "f1": 0.9849,
+            "auc": 0.9847,
+            "precision": 0.9899,
+            "recall": 0.98
+          },
+          "s4_near_miss": {
+            "n": 80,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 39,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "track_a_rust": {
+      "A0_p1": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.1,
+        "ms_per_pair": 1.87,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s4_near_miss": {
+            "n": 16,
+            "f1": 0.5455,
+            "auc": 0.2,
+            "precision": 0.375,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 13,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 117.0,
+        "ms_per_pair": 1.41,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s4_near_miss": {
+            "n": 16,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 13,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.5,
+        "ms_per_pair": 1.41,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s4_near_miss": {
+            "n": 16,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 13,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "s4_structural_python": {
+      "A0_p1": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.9,
+        "ms_per_pair": 4.58,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 4.49,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 4.37,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "s4_structural_rust": {
+      "A0_p1": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 115.9,
+        "ms_per_pair": 5.25,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 115.9,
+        "ms_per_pair": 5.13,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 5.17,
+        "slices": {
+          "s4_structural": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.0,
+            "precision": 0.5,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "long_context_python": {
+      "A0_p1": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 13.83,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.1,
+        "ms_per_pair": 14.01,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "python",
+          "checkpoint": "engram/python-6l-v4",
+          "threshold": 0.555,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 14.26,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "long_context_rust": {
+      "A0_p1": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 117.0,
+        "ms_per_pair": 15.4,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 0.9524,
+            "auc": 1.0,
+            "precision": 0.9091,
+            "recall": 1.0
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.1,
+        "ms_per_pair": 15.1,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 0.9524,
+            "auc": 1.0,
+            "precision": 0.9091,
+            "recall": 1.0
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "rust",
+          "checkpoint": "engram/rust-6l-v4",
+          "threshold": 0.63,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 15.28,
+        "slices": {
+          "long_context": {
+            "n": 40,
+            "f1": 0.9524,
+            "auc": 1.0,
+            "precision": 0.9091,
+            "recall": 1.0
+          }
+        }
+      }
+    },
+    "js_mjs": {
+      "A0_p1": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 3.32,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.7273,
+            "auc": 0.7222,
+            "precision": 0.8,
+            "recall": 0.6667
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.5925,
+            "precision": 0.5,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 2.96,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.7273,
+            "auc": 0.7222,
+            "precision": 0.8,
+            "recall": 0.6667
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 3.01,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.7273,
+            "auc": 0.7222,
+            "precision": 0.8,
+            "recall": 0.6667
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      }
+    },
+    "ts": {
+      "A0_p1": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "off",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 3.95,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.5085,
+            "auc": 0.5089,
+            "precision": 0.5172,
+            "recall": 0.5
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 0.6667,
+            "auc": 0.355,
+            "precision": 0.5,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      },
+      "A1_single_site": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "single-site",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.1,
+        "ms_per_pair": 3.86,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.5085,
+            "auc": 0.5089,
+            "precision": 0.5172,
+            "recall": 0.5
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      },
+      "A2_structural": {
+        "protocol": {
+          "language": "typescript",
+          "checkpoint": "engram/typescript-6l-v4",
+          "threshold": 0.355,
+          "veto_mode": "structural",
+          "cache": "off (--no-cache)",
+          "device": "metal",
+          "mode": "similarity --stdin"
+        },
+        "disk_size_mb": 27.93,
+        "peak_rss_mb": 116.0,
+        "ms_per_pair": 3.39,
+        "slices": {
+          "s1_semantic": {
+            "n": 60,
+            "f1": 0.5085,
+            "auc": 0.5089,
+            "precision": 0.5172,
+            "recall": 0.5
+          },
+          "s4_near_miss": {
+            "n": 40,
+            "f1": 1.0,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 1.0
+          },
+          "s5_boilerplate": {
+            "n": 20,
+            "f1": 0.8889,
+            "auc": 1.0,
+            "precision": 1.0,
+            "recall": 0.8
+          }
+        }
+      }
+    }
+  },
+  "mcnemar_holm": [
+    {
+      "dataset": "track_a_python",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 0.5,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "track_a_rust",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "s4_structural_python",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "s4_structural_rust",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "long_context_python",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "long_context_rust",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "js_mjs",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    },
+    {
+      "dataset": "ts",
+      "cmp": "A2_vs_A1",
+      "b": 0,
+      "c": 0,
+      "p_raw": 1.0,
+      "p_holm": 1.0
+    }
+  ],
+  "retrieval_v3_zero_shot": {
+    "nl_retrieval_code": {
+      "bm25": {
+        "n_queries": 18,
+        "mrr10": 0.9583,
+        "ndcg10": 0.9684,
+        "recall5": 1.0,
+        "zero_hit_rate": 0.0
+      },
+      "dense_384": {
+        "n_queries": 18,
+        "mrr10": 0.7454,
+        "ndcg10": 0.8083,
+        "recall5": 0.9444,
+        "zero_hit_rate": 0.0
+      },
+      "dense_128": {
+        "n_queries": 18,
+        "mrr10": 0.6389,
+        "ndcg10": 0.6885,
+        "recall5": 0.8333,
+        "zero_hit_rate": 0.0
+      },
+      "rrf_384": {
+        "n_queries": 18,
+        "mrr10": 1.0,
+        "ndcg10": 1.0,
+        "recall5": 1.0,
+        "zero_hit_rate": 0.0
+      },
+      "rrf_128": {
+        "n_queries": 18,
+        "mrr10": 0.9167,
+        "ndcg10": 0.9365,
+        "recall5": 0.9444,
+        "zero_hit_rate": 0.0
+      }
+    },
+    "nl_retrieval_memory": {
+      "bm25": {
+        "n_queries": 16,
+        "mrr10": 0.8438,
+        "ndcg10": 0.8519,
+        "recall5": 0.875,
+        "zero_hit_rate": 0.0
+      },
+      "dense_384": {
+        "n_queries": 16,
+        "mrr10": 0.7552,
+        "ndcg10": 0.8015,
+        "recall5": 0.9375,
+        "zero_hit_rate": 0.0
+      },
+      "dense_128": {
+        "n_queries": 16,
+        "mrr10": 0.6458,
+        "ndcg10": 0.6867,
+        "recall5": 0.75,
+        "zero_hit_rate": 0.0
+      },
+      "rrf_384": {
+        "n_queries": 16,
+        "mrr10": 0.8646,
+        "ndcg10": 0.8832,
+        "recall5": 0.9375,
+        "zero_hit_rate": 0.0
+      },
+      "rrf_128": {
+        "n_queries": 16,
+        "mrr10": 0.8125,
+        "ndcg10": 0.8289,
+        "recall5": 0.875,
+        "zero_hit_rate": 0.0
+      }
+    }
+  }
+}
