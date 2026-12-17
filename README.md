@@ -28,7 +28,7 @@
 
 | Frontier Accuracy (`0.995–1.000` F1) | Sub-5ms Local Inference (`0.9–4.8 ms`) | Zero API Cost (`$0.00` · `27.2 MB`) |
 |---|---|---|
-| Matches `Claude Sonnet 5` and `Gemini 3 Flash` on frozen Track A (`408` Py/Rs pairs) and TypeScript holdout (`0.995` F1). | Apple M3 Metal acceleration with persistent NDJSON `serve` pipe and deterministic single-site behavioral veto. | Compact per-row INT8 Safetensors checkpoints run 100% offline with zero external tokens or rate limits. |
+| Matches `Claude Sonnet 5` and `Gemini 3 Flash` on S1 semantic F1 over frozen Track A (`408` Py/Rs pairs); `0.995` F1 on a `200`-pair TypeScript holdout. | Apple M3 Metal acceleration with persistent NDJSON `serve` pipe and deterministic single-site behavioral veto. | Compact per-row INT8 Safetensors checkpoints run 100% offline with zero external tokens or rate limits. |
 
 ---
 
@@ -41,8 +41,8 @@
   </picture>
 </p>
 
-- **`350–900×` lower latency than cloud LLMs**: `0.9–4.8 ms` (`Hybrid v3` on Metal) vs `828–2,990 ms` API calls, at **`$0.00 / 1k`**.
-- **Perfect near-miss clone precision (`S4 = 1.000`)**: Deterministic single-site veto lifts `S4` from `0.667` -> `1.000` (Python) and `0.545` -> `1.000` (Rust).
+- **`~350×` (Python) to `~900×` (Rust) lower p50 latency than `claude-sonnet-5` / `gemini-3-flash-preview`**: `2.4 ms` / `0.9 ms` (`eg-judge` v3, Metal) vs `828–906 ms` API calls, at **`$0.00 / 1k`**.
+- **Near-miss clone F1 `S4 = 1.000` with veto**: Deterministic single-site veto lifts `S4` F1 from `0.667` -> `1.000` (Python, `n=80`) and `0.545` -> `1.000` (Rust, `n=16`).
 - **Compact & cross-language**: `27.2 MB` per-row INT8 checkpoints across Python (`0.995` F1), Rust (`1.000` F1), and TypeScript (`0.995` holdout F1, `8.7 ms`).
 
 <details>
@@ -87,14 +87,46 @@
 
 ```sh
 cargo install --path . --locked
+
+# Fetch v3 checkpoints from Hugging Face (one-time; eg-judge itself never uses the network)
+for lang in python rust typescript; do
+  hf download DMoreQ/engram-judge-$lang --revision v3 --local-dir ~/.engram/judge/models/$lang-6l
+done
+cat > ~/.engram/judge/models/index.json <<'JSON'
+{
+  "schema": 1,
+  "default": "python",
+  "languages": {
+    "python": {
+      "dir": "python-6l",
+      "checkpoint": "engram/python-6l-v3",
+      "threshold": 0.5702,
+      "max_len": 512
+    },
+    "rust": {
+      "dir": "rust-6l",
+      "checkpoint": "engram/rust-6l-v3",
+      "threshold": 0.666,
+      "max_len": 2048
+    },
+    "typescript": {
+      "dir": "typescript-6l",
+      "checkpoint": "engram/typescript-6l-v3",
+      "threshold": 0.65,
+      "max_len": 1024
+    }
+  }
+}
+JSON
+
 eg-judge languages
 eg-judge similarity --language rust \
-  --text-a "fn total(x: &[i32]) -> i32 { x.iter().sum() }" \
-  --text-b "fn sum_all(arr: &[i32]) -> i32 { let mut s = 0; for v in arr { s += v; } s }"
+  --text-a 'fn is_blank(s: &str) -> bool { s.trim().is_empty() }' \
+  --text-b 'fn is_blank(input: &str) -> bool { input.trim().len() == 0 }'
 ```
 
 ```json
-{"language":"rust","decision":"duplicate","similarity":0.868,"threshold":0.666,"latency_ms":2.7,"device":"metal"}
+{"language":"rust","decision":"duplicate","similarity":0.863,"threshold":0.666,"latency_ms":16.6,"device":"metal"}
 ```
 
 ---

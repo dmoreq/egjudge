@@ -27,6 +27,7 @@ Offline-first 6-layer ModernBERT bi-encoder for TypeScript and JavaScript duplic
 
 | Property | Value |
 | :--- | :--- |
+| Hub Repository | [DMoreQ/engram-judge-typescript](https://huggingface.co/DMoreQ/engram-judge-typescript) |
 | Architecture | ModernBERT bi-encoder, 6 layers (`6l`, BI-selected `[0, 1, 3, 6, 8, 9]`, `26.9M` params), 384 hidden, 6 heads, mean pooling |
 | Precision | Per-row INT8 (`.q8` + `.scale`), lazy on-device `TokEmbeddings::Int8` |
 | Disk | `27.2 MB` |

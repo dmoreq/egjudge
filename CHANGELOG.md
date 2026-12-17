@@ -13,6 +13,12 @@ All notable changes to `engram-judge` are documented here. Format follows
 ### Changed
 - Streamlined `README.md` to lead with `v3` benchmark results and moved detailed CLI/`serve`/calibration documentation to `docs/usage.md`.
 
+### Documentation
+- Published `v3` INT8 checkpoints to Hugging Face (`DMoreQ/engram-judge-python`, `DMoreQ/engram-judge-rust`, `DMoreQ/engram-judge-typescript` at revision `v3`; retained `v2` as tag `v2` on Python and Rust) and linked the TypeScript Hub repository in `docs/models/typescript-6l.md`.
+- Added one-time Hugging Face model-fetch instructions to `README.md` Quick Start and tightened headline benchmark claims (`~350×`–`~900×` p50 latency vs `claude-sonnet-5` / `gemini-3-flash-preview`, `S4` F1 with sample counts).
+- Quick Start example replaced with a Track A Rust S1 pair; the previous one-liner pair scores `0.126` (distinct) under v3.
+- Added `NOTICE` (crate licenses and `jhu-clsp/ettin-encoder-32m` MIT attribution), `CODE_OF_CONDUCT.md` (Contributor Covenant 2.1), and `.github/workflows/ci.yml`.
+
 ### Fixed
 - Dataset harness (`bench/scripts/harness.py`, `bench/scripts/build_datasets.py`, `bench/scripts/rewrite_llm.py`): added 2s `SIGALRM` execution timeout, `(Exception, SystemExit)` import guard, `fd`/`path` parameter guard, `repo_base` lookup, and cleaner JSON rewrite prompt.
 
