@@ -1,6 +1,6 @@
 # Repository Agent Rules (`eg-judge` / `engram-judge`)
 
-Binding repository conventions for `eg-judge` (`engram-judge`): an offline-first ModernBERT bi-encoder for semantic code similarity and embedding generation.
+Binding repository conventions for `eg-judge` (`engram-judge`; Cargo package `egr-judge`, library `engram_judge`): an offline-first ModernBERT bi-encoder for semantic code similarity and embedding generation.
 
 ## 1. Architecture & Safety Invariants (Non-Negotiable)
 

@@ -47,9 +47,9 @@ derive_builder_macro
 dispatch2
 dyn-stack
 dyn-stack-macros
+egr-judge
 either
 encode_unicode
-engram-judge
 engram-judge-core
 enum-as-inner
 equivalent
