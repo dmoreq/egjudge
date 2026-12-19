@@ -4,7 +4,7 @@
 use serde::Deserialize;
 
 use crate::error::{Error, Result};
-pub use engram_judge_core::io::{read_bounded, read_regular_capped};
+pub use egjudge_core::io::{read_bounded, read_regular_capped};
 
 /// Hard cap on one stdin payload. A 1 MiB NDJSON document covers the largest
 /// batch the callers send and bounds memory for hostile input.

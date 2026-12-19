@@ -4,9 +4,9 @@ use std::collections::{HashMap, VecDeque};
 use std::path::Path;
 use std::time::Instant;
 
-use engram_judge_core::languages::Registry;
-use engram_judge_core::syntax::{syntax_factor, DEFAULT_BI_MAX_LEN};
-use engram_judge_core::veto::{check_veto_reason, VetoMode};
+use egjudge_core::languages::Registry;
+use egjudge_core::syntax::{syntax_factor, DEFAULT_BI_MAX_LEN};
+use egjudge_core::veto::{check_veto_reason, VetoMode};
 use serde::Serialize;
 
 use crate::bi_encoder::{BiEncoder, EmbedTask, EmbedVerdict, SimilarityVerdict};

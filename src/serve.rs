@@ -3,7 +3,7 @@
 
 use std::io::Write;
 
-use engram_judge_core::languages::Registry;
+use egjudge_core::languages::Registry;
 use serde::Serialize;
 use serde_json::{json, Value};
 

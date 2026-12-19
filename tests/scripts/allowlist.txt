@@ -49,8 +49,8 @@ dyn-stack
 dyn-stack-macros
 either
 encode_unicode
-engram-judge
-engram-judge-core
+egjudge
+egjudge-core
 enum-as-inner
 equivalent
 errno

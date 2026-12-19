@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" role="img" aria-label="engram-judge offline inference architecture pipeline">
-  <title>engram-judge Offline Inference Architecture</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" role="img" aria-label="egjudge offline inference architecture pipeline">
+  <title>egjudge Offline Inference Architecture</title>
   <defs>
     <pattern id="dot-grid-arch" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="12" cy="12" r="1.15" fill="#30363D" opacity="0.45"/>

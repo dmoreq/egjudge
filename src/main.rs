@@ -1,11 +1,11 @@
 //! Binary entry point: parse once, run once, map failures to the documented exit codes.
 
 use clap::Parser;
-use engram_judge::cli::Cli;
+use egjudge::cli::Cli;
 
 fn main() {
     let cli = Cli::parse();
-    match engram_judge::run::run(cli) {
+    match egjudge::run::run(cli) {
         Ok(()) => {}
         Err(error) => {
             eprintln!("eg-judge: {error}");

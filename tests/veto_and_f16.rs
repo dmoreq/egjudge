@@ -1,15 +1,13 @@
-//! Unit and integration tests for `engram_judge_core`: f16, Matryoshka truncation,
+//! Unit and integration tests for `egjudge_core`: f16, Matryoshka truncation,
 //! deterministic behavioral veto modes, and registry model_stamp tracking.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use engram_judge::f16::{
-    decode_f16_le, dot_f16_le, dot_f32_f16_le, encode_f16_le, truncate_and_renorm,
-};
-use engram_judge::languages::Registry;
-use engram_judge::veto::{check_veto, normalize_snippet, single_site_veto, VetoMode, VetoReason};
+use egjudge::f16::{decode_f16_le, dot_f16_le, dot_f32_f16_le, encode_f16_le, truncate_and_renorm};
+use egjudge::languages::Registry;
+use egjudge::veto::{check_veto, normalize_snippet, single_site_veto, VetoMode, VetoReason};
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
 
@@ -21,7 +19,7 @@ impl TempDir {
     fn new(label: &str) -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "engram-judge-core-test-{label}-{}-{id}",
+            "egjudge-core-test-{label}-{}-{id}",
             std::process::id()
         ));
         fs::create_dir_all(&path).expect("create temp dir");

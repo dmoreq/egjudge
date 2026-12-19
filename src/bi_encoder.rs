@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Instant;
 
-use engram_judge_core::veto::{check_veto_reason, VetoMode, VetoReason};
+use egjudge_core::veto::{check_veto_reason, VetoMode, VetoReason};
 use serde::Serialize;
 
 use crate::device::{DeviceChoice, DevicePreference};
@@ -14,7 +14,7 @@ use crate::error::{Error, Result};
 use crate::model::EncoderModel;
 use crate::tokenizer::PromptTokenizer;
 
-pub use engram_judge_core::syntax::{cosine, syntax_factor, DEFAULT_BI_MAX_LEN, MAX_BI_MAX_LEN};
+pub use egjudge_core::syntax::{cosine, syntax_factor, DEFAULT_BI_MAX_LEN, MAX_BI_MAX_LEN};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum EmbedTask {

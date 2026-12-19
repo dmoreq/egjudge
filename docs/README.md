@@ -1,6 +1,6 @@
-# `engram-judge` (`eg-judge`) Documentation Index
+# `egjudge` (`eg-judge`) Documentation Index
 
-Offline semantic judge for `engram` gray-zone code similarity and embedding tasks.
+Offline semantic judge for `egindex` (formerly `engram`) gray-zone code similarity and embedding tasks.
 
 ---
 

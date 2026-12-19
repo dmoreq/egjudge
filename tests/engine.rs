@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use candle_core::{DType, Device, Tensor};
-use engram_judge::{EmbedTask, EngineOptions, JudgeEngine};
+use egjudge::{EmbedTask, EngineOptions, JudgeEngine};
 
 const VOCAB_SIZE: usize = 16;
 const HIDDEN_SIZE: usize = 8;
@@ -25,7 +25,7 @@ impl TempDir {
     fn new(label: &str) -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "engram-judge-engine-test-{label}-{}-{id}",
+            "egjudge-engine-test-{label}-{}-{id}",
             std::process::id()
         ));
         fs::create_dir_all(&path).expect("create temp dir");
@@ -169,7 +169,7 @@ fn judge_engine_supports_task_prefixes_batch_and_precomputed_scoring() {
     let mut engine = JudgeEngine::load(
         dir.path(),
         EngineOptions {
-            preference: engram_judge::device::DevicePreference::Cpu,
+            preference: egjudge::device::DevicePreference::Cpu,
             dtype: DType::F32,
             ..EngineOptions::default()
         },
