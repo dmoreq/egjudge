@@ -3,6 +3,18 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-19
+
+### Added
+- Tag-driven Release workflow (`.github/workflows/release.yml`): gate, prebuilt `eg-judge` binaries for macOS arm64/Intel and Linux x86_64 (`eg-judge-<tag>-<target>.tar.gz` + `.sha256`), GitHub release notes, and an optional Homebrew tap update (needs a `HOMEBREW_TAP_TOKEN` secret).
+- Homebrew formula template [`scripts/homebrew/eg-judge.rb.tmpl`](scripts/homebrew/eg-judge.rb.tmpl); installs with `brew install dmoreq/tap/eg-judge`.
+- Demo GIF `assets/demo.gif`, recorded from `assets/demo.tape`, under the README "Try it in 30 seconds" block.
+
+### Changed
+- **Cargo package `engram-judge` -> `egr-judge`**: the name `engram-judge` on crates.io belongs to an unrelated project. Everything else keeps the `engram-judge` name: library `engram_judge` (`use engram_judge::...`), binary `eg-judge`, repository, and model repositories. `engram-judge-core` is unchanged.
+- Workspace version `1.2.0` -> `1.3.0` for both crates.
+- **README**: opens with a one-line value statement and a 30-second quick start with the demo GIF; benchmarks and architecture follow the usage sections. The `similarity` sample output now shows the fields the CLI prints (`vetoed`, `raw_cosine`, `syntax_factor`).
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

@@ -1,0 +1,34 @@
+# Homebrew formula for engram-judge (binary `eg-judge`): https://github.com/dmoreq/engram-judge
+# Install: brew trust dmoreq/tap && brew install dmoreq/tap/eg-judge
+# Rendered from scripts/homebrew/eg-judge.rb.tmpl in dmoreq/engram-judge by its Release workflow.
+class EgJudge < Formula
+  desc "Offline semantic judge that flags duplicate code for engram"
+  homepage "https://github.com/dmoreq/engram-judge"
+  license any_of: ["MIT", "Apache-2.0"]
+
+  on_macos do
+    on_arm do
+      url "https://github.com/dmoreq/engram-judge/releases/download/v@@VERSION@@/eg-judge-v@@VERSION@@-aarch64-apple-darwin.tar.gz"
+      sha256 "@@SHA_MAC_ARM64@@"
+    end
+    on_intel do
+      url "https://github.com/dmoreq/engram-judge/releases/download/v@@VERSION@@/eg-judge-v@@VERSION@@-x86_64-apple-darwin.tar.gz"
+      sha256 "@@SHA_MAC_X86_64@@"
+    end
+  end
+
+  on_linux do
+    on_intel do
+      url "https://github.com/dmoreq/engram-judge/releases/download/v@@VERSION@@/eg-judge-v@@VERSION@@-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "@@SHA_LINUX_X86_64@@"
+    end
+  end
+
+  def install
+    bin.install "eg-judge"
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/eg-judge --version")
+  end
+end

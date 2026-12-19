@@ -1,0 +1,182 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain
+      - run: cargo fmt --all -- --check
+      - name: tag, workspace version, and changelog agree
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          versions="$(cargo metadata --format-version 1 --no-deps | jq -r '.packages[].version' | sort -u)"
+          if [ "$versions" != "$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match workspace version(s): $versions" >&2
+            exit 1
+          fi
+          if ! grep -Eq "^## \[$version\]" CHANGELOG.md; then
+            echo "CHANGELOG.md has no released [$version] section" >&2
+            exit 1
+          fi
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: bash tests/scripts/allowlist_check.sh Cargo.lock
+      - run: bash tests/scripts/write_path_check.sh
+      - run: bash tests/scripts/hygiene_check.sh
+  build:
+    needs: gate
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: rustup show active-toolchain
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --locked --release --target ${{ matrix.target }}
+      # A prebuilt Linux binary must not need a shared library that a stock distro lacks.
+      - name: Linux binary links only resolvable libraries
+        if: runner.os == 'Linux'
+        run: |
+          if ldd "target/${{ matrix.target }}/release/eg-judge" | grep -q 'not found'; then
+            ldd "target/${{ matrix.target }}/release/eg-judge" >&2
+            exit 1
+          fi
+      - name: package
+        run: |
+          name="eg-judge-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/eg-judge" "dist/$name/"
+          cp README.md LICENSE-MIT LICENSE-APACHE NOTICE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: eg-judge-${{ matrix.target }}
+          path: dist/*.tar.gz*
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: build release notes
+        run: |
+          python3 - "$GITHUB_REF_NAME" <<'PY'
+          import pathlib, re, sys
+
+          tag = sys.argv[1].strip()
+          ver = tag.lstrip("v")
+          cl = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          pat = re.compile(rf"(?ms)^## \[{re.escape(ver)}\][^\n]*\n(.*?)(?=^## \[|\Z)")
+          m = pat.search(cl)
+          notes = m.group(1).strip() if m else f"Release `{tag}`."
+
+          sums = "\n".join(
+              p.read_text(encoding="utf-8").strip()
+              for p in sorted(pathlib.Path("dist").glob("*.sha256"))
+          )
+
+          body = f"""{notes}
+
+          ## Quick Install
+
+          ```sh
+          # Homebrew 7 and later (macOS arm64/Intel, Linux x86_64)
+          brew trust dmoreq/tap && brew install dmoreq/tap/eg-judge
+
+          # Or build from source
+          cargo install --path . --locked
+
+          # Or download a prebuilt binary archive below and verify its SHA-256 checksum
+          ```
+
+          Then fetch one checkpoint and judge your first pair; see "Try it in 30 seconds" in the README.
+
+          ## SHA-256 Checksums
+
+          ```text
+          {sums}
+          ```
+          """
+          pathlib.Path("RELEASE_NOTES.md").write_text(
+              "\n".join(line[10:] if line.startswith("          ") else line for line in body.splitlines()) + "\n",
+              encoding="utf-8",
+          )
+          PY
+      - run: |
+          flags=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md --generate-notes "${flags[@]}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+  # Renders scripts/homebrew/eg-judge.rb.tmpl with this release's checksums and
+  # pushes it to the tap. GITHUB_TOKEN cannot write another repository, so this
+  # needs a HOMEBREW_TAP_TOKEN secret (Contents: read/write on dmoreq/homebrew-tap).
+  tap:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - id: tap_token
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -n "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Homebrew tap skipped::HOMEBREW_TAP_TOKEN is not set. Push Formula/eg-judge.rb to dmoreq/homebrew-tap by hand."
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.tap_token.outputs.present == 'true'
+        with:
+          repository: dmoreq/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+      - name: render formula and push tap
+        if: steps.tap_token.outputs.present == 'true'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          sha_for() { cut -d' ' -f1 "dist/eg-judge-${GITHUB_REF_NAME}-$1.tar.gz.sha256"; }
+          sed -e "s|@@VERSION@@|${version}|g" \
+              -e "s|@@SHA_MAC_ARM64@@|$(sha_for aarch64-apple-darwin)|g" \
+              -e "s|@@SHA_MAC_X86_64@@|$(sha_for x86_64-apple-darwin)|g" \
+              -e "s|@@SHA_LINUX_X86_64@@|$(sha_for x86_64-unknown-linux-gnu)|g" \
+              scripts/homebrew/eg-judge.rb.tmpl > tap/Formula/eg-judge.rb
+          # Staged-diff check covers both first creation (untracked file) and later bumps.
+          git -C tap add Formula/eg-judge.rb
+          if git -C tap diff --cached --quiet; then
+            echo "Formula/eg-judge.rb already at ${version}; nothing to push."
+            exit 0
+          fi
+          git -C tap config user.name "github-actions[bot]"
+          git -C tap config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C tap commit -m "feat: bump eg-judge to v${version}"
+          git -C tap push
