@@ -104,8 +104,9 @@ jobs:
           ## Quick Install
 
           ```sh
-          # Homebrew 7 and later (macOS arm64/Intel, Linux x86_64)
-          brew trust dmoreq/tap && brew install dmoreq/tap/eg-judge
+          # Homebrew 7 and later (macOS arm64/Intel, Linux x86_64 with glibc 2.39 or later)
+          brew trust dmoreq/tap
+          brew install dmoreq/tap/eg-judge
 
           # Or build from source
           cargo install --path . --locked

@@ -34,26 +34,32 @@
 
 ```sh
 brew trust dmoreq/tap               # Homebrew 7 and later: trust a third-party tap once
-brew install dmoreq/tap/eg-judge    # or grab a tarball from GitHub Releases (macOS arm64/x86_64, Linux x86_64)
-pip install huggingface_hub         # one-time download helper; eg-judge itself has no Python dependency
+brew install dmoreq/tap/eg-judge    # or grab a tarball from GitHub Releases (macOS arm64/x86_64, Linux x86_64 with glibc 2.39+)
 
-hf download DMoreQ/engram-judge-rust --revision v3 --local-dir ~/.engram/judge/models/rust-6l
-printf '%s\n' '{"schema":1,"default":"rust","languages":{"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l-v3","threshold":0.666,"max_len":2048}}}' > ~/.engram/judge/models/index.json
+(
+  set -e
+# Scratch model root: nothing under ~/.engram is written or replaced
+root="$(mktemp -d)"
+base="https://huggingface.co/DMoreQ/engram-judge-rust/resolve/v3"
+mkdir -p "$root/rust-6l/encoder" "$root/rust-6l/tokenizer"
+for f in encoder/config.json lazy.json model.safetensors recipe.json tokenizer/tokenizer.json tokenizer/tokenizer_config.json; do curl -fsSL "$base/$f" -o "$root/rust-6l/$f"; done
+printf '%s\n' '{"schema":1,"default":"rust","languages":{"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l-v3","threshold":0.666,"max_len":2048}}}' > "$root/index.json"
 
-eg-judge similarity --language rust \
+eg-judge --model "$root" similarity --language rust \
   --text-a 'fn is_blank(s: &str) -> bool { s.trim().is_empty() }' \
   --text-b 'fn is_blank(input: &str) -> bool { input.trim().len() == 0 }'
+)
 ```
 
 ```json
-{"language":"rust","decision":"duplicate","similarity":0.863,"threshold":0.666,"latency_ms":25.7,"device":"metal","vetoed":false,"raw_cosine":0.981,"syntax_factor":0.88}
+{"language":"rust","decision":"duplicate","similarity":0.863,"threshold":0.666,"latency_ms":18.9,"device":"metal","vetoed":false,"raw_cosine":0.981,"syntax_factor":0.88}
 ```
 
 <p align="center">
   <img src="assets/demo.gif" width="100%" alt="eg-judge CLI judging a duplicate pair, a distinct pair, and a near-miss pair rejected by the deterministic veto" />
 </p>
 
-The `printf` line writes the model registry and replaces any `index.json` already at that path. The [Quick Start](#quick-start) registers all three languages.
+`--model "$root"` points `eg-judge` at the scratch directory, so the trial leaves any registry under `~/.engram/judge/models` untouched. The first run of a new binary compiles its Metal shaders. One first run took `8940.4 ms`. Subsequent runs took `12–19 ms`. The [Quick Start](#quick-start) installs all three languages for real.
 
 ---
 
@@ -63,11 +69,21 @@ The `printf` line writes the model registry and replaces any `index.json` alread
 # Build the CLI from a clone of this repository
 cargo install --path . --locked
 
-# Fetch v3 checkpoints from Hugging Face (one-time; eg-judge itself never uses the network)
+(
+  set -e
+# Fetch the v3 checkpoints from Hugging Face (one-time; eg-judge itself never uses the network)
+root=~/.engram/judge/models
 for lang in python rust typescript; do
-  hf download DMoreQ/engram-judge-$lang --revision v3 --local-dir ~/.engram/judge/models/$lang-6l
+  d="$root/$lang-6l"; base="https://huggingface.co/DMoreQ/engram-judge-$lang/resolve/v3"
+  mkdir -p "$d/encoder" "$d/tokenizer"
+  for f in encoder/config.json lazy.json model.safetensors recipe.json tokenizer/tokenizer.json; do curl -fsSL "$base/$f" -o "$d/$f"; done
+  if [ "$lang" != typescript ]; then
+    curl -fsSL "$base/tokenizer/tokenizer_config.json" -o "$d/tokenizer/tokenizer_config.json"
+  fi
 done
-cat > ~/.engram/judge/models/index.json <<'JSON'
+
+# Register the three languages; skipped when a registry already exists
+[ -f "$root/index.json" ] || cat > "$root/index.json" <<'JSON'
 {
   "schema": 1,
   "default": "python",
@@ -94,8 +110,29 @@ cat > ~/.engram/judge/models/index.json <<'JSON'
 }
 JSON
 
-eg-judge languages
+eg-judge --model "$root" languages
+)
 ```
+
+The registry line leaves an existing `index.json` alone; add a missing language to it by hand. Prefer the Hugging Face Hub CLI? Install it with `pipx install huggingface_hub` and run `hf download DMoreQ/engram-judge-<lang> --revision v3 --local-dir ~/.engram/judge/models/<lang>-6l`.
+
+<details>
+<summary>Install from a prebuilt tarball instead of Homebrew</summary>
+
+Set `v` to the release version and `t` to `aarch64-apple-darwin`, `x86_64-apple-darwin`, or `x86_64-unknown-linux-gnu`:
+
+```sh
+v=1.3.0 t=aarch64-apple-darwin
+u="https://github.com/dmoreq/engram-judge/releases/download/v$v/eg-judge-v$v-$t.tar.gz"
+curl -fsSL "$u" -o "eg-judge-v$v-$t.tar.gz" &&
+  curl -fsSL "$u.sha256" -o "eg-judge-v$v-$t.tar.gz.sha256" &&
+  shasum -a 256 -c "eg-judge-v$v-$t.tar.gz.sha256" &&
+  tar -xzf "eg-judge-v$v-$t.tar.gz" &&
+  mkdir -p ~/.local/bin &&
+  install "eg-judge-v$v-$t/eg-judge" ~/.local/bin/eg-judge
+```
+
+</details>
 
 Judge a pair with `eg-judge similarity` as shown above. The library API for `engram` (`--features judge`), the `serve` NDJSON pipe, `--stdin` batches, thresholds, and exit codes are in the [Usage Guide](docs/usage.md).
 

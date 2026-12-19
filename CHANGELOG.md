@@ -3,6 +3,13 @@
 All notable changes to `engram-judge` are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- Download released v3 checkpoints directly with curl. The README demo uses a temporary registry, and Quick Start preserves an existing registry.
+- Document verified tarball installation, the Linux glibc requirement, and the default threshold for a standalone checkpoint.
+- Record the demo with the documented `--model` argument.
+
 ## [1.3.0] - 2026-12-19
 
 ### Added
