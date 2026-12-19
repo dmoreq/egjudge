@@ -1,7 +1,14 @@
 # Changelog
 
-All notable changes to `engram-judge` are documented here. Format follows
+All notable changes to `egjudge` (formerly `engram-judge`) are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [1.3.0] - 2026-12-19
+
+### Changed
+- Renamed the project from `engram-judge` to `egjudge`: crates `engram-judge` -> `egjudge`, `engram-judge-core` -> `egjudge-core`, library `engram_judge` -> `egjudge`, repository `dmoreq/engram-judge` -> `dmoreq/egjudge` (GitHub redirects the old URL). The crates.io name `engram-judge` belongs to an unrelated project.
+- Unchanged for compatibility: binary `eg-judge`, model root `~/.engram/judge/models`, env vars `EG_ENGRAM_MODELS` / `EG_ENGRAM_LANGUAGE`, checkpoint ids `engram/*`, and Hugging Face repos `DMoreQ/engram-judge-*`.
+- README opens with a one-line value statement, a 30-second quick start, and a demo GIF; benchmarks follow the usage sections.
 
 ## [1.2.0] - 2026-12-17
 

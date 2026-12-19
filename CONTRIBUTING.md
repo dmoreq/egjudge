@@ -1,6 +1,6 @@
-# Contributing to `engram-judge`
+# Contributing to `egjudge`
 
-Thank you for contributing to `engram-judge` (`eg-judge`).
+Thank you for contributing to `egjudge` (`eg-judge`).
 
 ## Requirements
 

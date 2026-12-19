@@ -2,9 +2,9 @@
 
 use std::path::Path;
 
-use engram_judge::config::EncoderConfig;
-use engram_judge::tokenizer::PromptTokenizer;
-use engram_judge::Error;
+use egjudge::config::EncoderConfig;
+use egjudge::tokenizer::PromptTokenizer;
+use egjudge::Error;
 
 mod tests {
     use super::*;

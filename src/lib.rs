@@ -1,4 +1,4 @@
-//! `eg-judge`: offline semantic judge for engram backed by a local bi-encoder checkpoint.
+//! `eg-judge`: offline semantic judge for egindex (formerly engram) backed by a local bi-encoder checkpoint.
 
 pub mod batch;
 pub mod bi_encoder;
@@ -17,6 +17,6 @@ pub mod serve;
 pub mod tokenizer;
 
 pub use bi_encoder::EmbedTask;
+pub use egjudge_core::{f16, languages, recipe, syntax, veto};
 pub use engine::{EngineOptions, JudgeEngine};
-pub use engram_judge_core::{f16, languages, recipe, syntax, veto};
 pub use error::{Error, Result};

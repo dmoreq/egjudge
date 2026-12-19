@@ -1,85 +1,50 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg" />
-    <img src="assets/hero.svg" width="100%" alt="engram-judge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
+    <img src="assets/hero.svg" width="100%" alt="egjudge (eg-judge) — Offline Semantic Judge & ModernBERT Bi-Encoder" />
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dmoreq/engram-judge/actions/workflows/ci.yml"><img src="https://github.com/dmoreq/engram-judge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/dmoreq/egjudge/actions/workflows/ci.yml"><img src="https://github.com/dmoreq/egjudge/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue.svg" alt="License" /></a>
   <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/rust-1.90%2B-orange.svg" alt="Rust 1.90+" /></a>
   <a href="SECURITY.md"><img src="https://img.shields.io/badge/runtime-100%25%20offline-success.svg" alt="100% Offline" /></a>
   <a href="docs/usage.md"><img src="https://img.shields.io/badge/device-Metal%20%7C%20CPU-0EA5E9.svg" alt="Metal | CPU" /></a>
 </p>
 
+**Tells you in milliseconds, on your own machine, whether two functions do the same thing: no API key, no network, 27 MB per language.**
+
 <p align="center">
-  <strong>Offline semantic judge &amp; multi-task Matryoshka encoder for <code>engram</code>.</strong><br/>
-  In-process Rust library (<code>engram-judge-core</code> + <code>engram-judge::JudgeEngine</code>) &amp; standalone CLI (<code>eg-judge</code>) &middot; Zero network &middot; Zero Python at runtime
+  <strong>Offline semantic judge &amp; multi-task Matryoshka encoder for <code>egindex</code> (formerly <code>engram</code>).</strong><br/>
+  In-process Rust library (<code>egjudge-core</code> + <code>egjudge::JudgeEngine</code>) &amp; standalone CLI (<code>eg-judge</code>) &middot; Zero network &middot; Zero Python at runtime
 </p>
 
 <p align="center">
-  <a href="#benchmark-results">Benchmarks</a> &middot;
-  <a href="#evolution--architecture">Architecture</a> &middot;
+  <a href="#try-it-in-30-seconds">Try it</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
-  <a href="#documentation">Documentation</a>
+  <a href="#documentation">Documentation</a> &middot;
+  <a href="#benchmark-results">Benchmarks</a> &middot;
+  <a href="#evolution--architecture">Architecture</a>
 </p>
 
 ---
 
-| Frontier Accuracy (`0.995–1.000` F1) | Sub-5ms Local Inference (`0.9–4.8 ms`) | Zero API Cost (`$0.00` · `27.2 MB`) |
-|---|---|---|
-| Matches `Claude Sonnet 5` and `Gemini 3 Flash` on S1 semantic F1 over frozen Track A (`408` Py/Rs pairs); `0.995` F1 on a `200`-pair TypeScript holdout. | Apple M3 Metal acceleration with persistent NDJSON `serve` pipe and deterministic single-site behavioral veto. | Compact per-row INT8 Safetensors checkpoints run 100% offline with zero external tokens or rate limits. |
+## Try it in 30 seconds
 
----
-
-## Benchmark Results
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/bench-pareto-dark.svg" />
-    <img src="assets/bench-pareto-light.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
-  </picture>
-</p>
-
-- **`~350×` (Python) to `~900×` (Rust) lower p50 latency than `claude-sonnet-5` / `gemini-3-flash-preview`**: `2.4 ms` / `0.9 ms` (`eg-judge` v3, Metal) vs `828–906 ms` API calls, at **`$0.00 / 1k`**.
-- **Near-miss clone F1 `S4 = 1.000` with veto**: Deterministic single-site veto lifts `S4` F1 from `0.667` -> `1.000` (Python, `n=80`) and `0.545` -> `1.000` (Rust, `n=16`).
-- **Compact & cross-language**: `27.2 MB` per-row INT8 checkpoints across Python (`0.995` F1), Rust (`1.000` F1), and TypeScript (`0.995` holdout F1, `8.7 ms`).
-
-<details>
-<summary>Full 10-arm benchmark matrix (Track A 408 pairs + TypeScript 200-pair holdout)</summary>
-
-| Arm | Lang | `S1` Semantic F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Disk | Cost / 1k |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `eg-judge` **v3** (INT8, `P1`) | Python | `0.995` (`1.000`) | `0.667` | **`1.000`** | **`2.4 ms`** | `27.2 MB` | `$0.00` |
-| `Hybrid` **v3** (Metal + veto) | Python | `0.995` (`1.000`) | **`1.000`** | **`1.000`** | `2.4–4.8 ms` | `27.2 MB` | `$0.00` |
-| `eg-judge` **v3** (INT8, `P1`) | Rust | **`1.000`** (`1.000`) | `0.545` | **`1.000`** | **`0.9 ms`** | `27.2 MB` | `$0.00` |
-| `Hybrid` **v3** (Metal + veto) | Rust | **`1.000`** (`1.000`) | **`1.000`** | **`1.000`** | `0.9–2.7 ms` | `27.2 MB` | `$0.00` |
-| `eg-judge` **v3** (INT8, `P1`) | TypeScript | **`0.995`** (`n=200`) | — | — | **`8.7 ms`** | `27.2 MB` | `$0.00` |
-| `eg-judge` `v2` (INT8, `P1`) | Py / Rs | `1.000` / `0.966` | `0.667` / `0.545` | `1.000` / `1.000` | `3.2 / 1.1 ms` | `27.9 MB` | `$0.00` |
-| `ibm/granite-4.0-h-small` | Py / Rs | `0.874` / `0.921` | `0.727` / `0.632` | `0.884` / `1.000` | `2,990 / 2,429 ms` | API | `~$0.00` |
-| `anthropic/claude-sonnet-5` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `906 / 899 ms` | API | `$0.45` |
-| `google/gemini-3-flash-preview` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `855 / 828 ms` | API | `$0.13` |
-| `openai/gpt-5.4-nano` | Py / Rs | `0.990` / `0.983` | `0.963` / `0.923` | `1.000` / `1.000` | `1,063 / 946 ms` | API | `$0.06` |
-
-</details>
-
----
-
-## Evolution & Architecture
+```sh
+cargo install --locked --git https://github.com/dmoreq/egjudge egjudge   # builds eg-judge
+M=~/egjudge-models
+hf download DMoreQ/engram-judge-rust --revision v3 --local-dir $M/rust-6l   # one-time, 27 MB
+echo '{"schema":1,"default":"rust","languages":{"rust":{"dir":"rust-6l","checkpoint":"engram/rust-6l-v3","threshold":0.666,"max_len":2048}}}' > $M/index.json
+eg-judge --model $M similarity \
+  --text-a 'fn is_blank(s: &str) -> bool { s.trim().is_empty() }' \
+  --text-b 'fn is_blank(input: &str) -> bool { input.trim().len() == 0 }'
+# {"language":"rust","decision":"duplicate","similarity":0.863,...}
+```
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/evolution-v1-v3-dark.svg" />
-    <img src="assets/evolution-v1-v3.svg" width="100%" alt="engram-judge evolution from v1.0 owl-int4 to v3" />
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-pipeline-dark.svg" />
-    <img src="assets/architecture-pipeline.svg" width="100%" alt="engram-judge offline inference architecture pipeline" />
-  </picture>
+  <img src="assets/demo.gif" width="100%" alt="eg-judge flags a renamed Rust function as a duplicate and an unrelated one as distinct" />
 </p>
 
 ---
@@ -143,6 +108,61 @@ eg-judge similarity --language rust \
 | **[Model Engineering Playbook](docs/reports/model-engineering-playbook.md)** | Dataset curation, quantization, and calibration workflow. |
 | **[Model Cards](docs/models/python-6l.md)** | [Python 6L](docs/models/python-6l.md) · [Rust 6L](docs/models/rust-6l.md) · [TypeScript 6L](docs/models/typescript-6l.md) |
 | **[Policies & Changelog](CHANGELOG.md)** | [Changelog](CHANGELOG.md) · [Bench Suite](bench/README.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) |
+
+---
+
+## Benchmark Results
+
+| Frontier Accuracy (`0.995–1.000` F1) | Sub-5ms Local Inference (`0.9–4.8 ms`) | Zero API Cost (`$0.00` · `27.2 MB`) |
+|---|---|---|
+| Matches `Claude Sonnet 5` and `Gemini 3 Flash` on S1 semantic F1 over frozen Track A (`408` Py/Rs pairs); `0.995` F1 on a `200`-pair TypeScript holdout. | Apple M3 Metal acceleration with persistent NDJSON `serve` pipe and deterministic single-site behavioral veto. | Compact per-row INT8 Safetensors checkpoints run 100% offline with zero external tokens or rate limits. |
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/bench-pareto-dark.svg" />
+    <img src="assets/bench-pareto-light.svg" width="100%" alt="Pareto Frontier: S1 Semantic F1 vs p50 Latency" />
+  </picture>
+</p>
+
+- **`~350×` (Python) to `~900×` (Rust) lower p50 latency than `claude-sonnet-5` / `gemini-3-flash-preview`**: `2.4 ms` / `0.9 ms` (`eg-judge` v3, Metal) vs `828–906 ms` API calls, at **`$0.00 / 1k`**.
+- **Near-miss clone F1 `S4 = 1.000` with veto**: Deterministic single-site veto lifts `S4` F1 from `0.667` -> `1.000` (Python, `n=80`) and `0.545` -> `1.000` (Rust, `n=16`).
+- **Compact & cross-language**: `27.2 MB` per-row INT8 checkpoints across Python (`0.995` F1), Rust (`1.000` F1), and TypeScript (`0.995` holdout F1, `8.7 ms`).
+
+<details>
+<summary>Full 10-arm benchmark matrix (Track A 408 pairs + TypeScript 200-pair holdout)</summary>
+
+| Arm | Lang | `S1` Semantic F1 (`AUC`) | `S4` Near-Miss F1 | `S5` Boilerplate F1 | p50 Latency | Disk | Cost / 1k |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `eg-judge` **v3** (INT8, `P1`) | Python | `0.995` (`1.000`) | `0.667` | **`1.000`** | **`2.4 ms`** | `27.2 MB` | `$0.00` |
+| `Hybrid` **v3** (Metal + veto) | Python | `0.995` (`1.000`) | **`1.000`** | **`1.000`** | `2.4–4.8 ms` | `27.2 MB` | `$0.00` |
+| `eg-judge` **v3** (INT8, `P1`) | Rust | **`1.000`** (`1.000`) | `0.545` | **`1.000`** | **`0.9 ms`** | `27.2 MB` | `$0.00` |
+| `Hybrid` **v3** (Metal + veto) | Rust | **`1.000`** (`1.000`) | **`1.000`** | **`1.000`** | `0.9–2.7 ms` | `27.2 MB` | `$0.00` |
+| `eg-judge` **v3** (INT8, `P1`) | TypeScript | **`0.995`** (`n=200`) | — | — | **`8.7 ms`** | `27.2 MB` | `$0.00` |
+| `eg-judge` `v2` (INT8, `P1`) | Py / Rs | `1.000` / `0.966` | `0.667` / `0.545` | `1.000` / `1.000` | `3.2 / 1.1 ms` | `27.9 MB` | `$0.00` |
+| `ibm/granite-4.0-h-small` | Py / Rs | `0.874` / `0.921` | `0.727` / `0.632` | `0.884` / `1.000` | `2,990 / 2,429 ms` | API | `~$0.00` |
+| `anthropic/claude-sonnet-5` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `906 / 899 ms` | API | `$0.45` |
+| `google/gemini-3-flash-preview` | Py / Rs | `1.000` / `0.983` | `1.000` / `1.000` | `1.000` / `1.000` | `855 / 828 ms` | API | `$0.13` |
+| `openai/gpt-5.4-nano` | Py / Rs | `0.990` / `0.983` | `0.963` / `0.923` | `1.000` / `1.000` | `1,063 / 946 ms` | API | `$0.06` |
+
+</details>
+
+---
+
+## Evolution & Architecture
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/evolution-v1-v3-dark.svg" />
+    <img src="assets/evolution-v1-v3.svg" width="100%" alt="egjudge evolution from v1.0 owl-int4 to v3" />
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-pipeline-dark.svg" />
+    <img src="assets/architecture-pipeline.svg" width="100%" alt="egjudge offline inference architecture pipeline" />
+  </picture>
+</p>
 
 ---
 

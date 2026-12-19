@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="engram-judge model compression and speedup">
-  <title>engram-judge — Checkpoint Compression &amp; Speedup (v1 to v3)</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img" aria-label="egjudge model compression and speedup">
+  <title>egjudge — Checkpoint Compression &amp; Speedup (v1 to v3)</title>
   <rect x="1" y="1" width="1198" height="298" rx="16" fill="#0D1117" stroke="#30363D" stroke-width="1.5"/>
   <text x="36" y="42" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="21" font-weight="700" fill="#F0F6FC">Checkpoint Evolution: 3.1× Smaller, 55–147× Faster (v1 -&gt; v3)</text>
   <text x="36" y="65" font-family="-apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13" fill="#8B949E">12-layer multilingual owl-int4 to 6-layer per-language INT8 ModernBERT checkpoints</text>

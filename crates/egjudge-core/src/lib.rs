@@ -1,4 +1,4 @@
-//! Pure-Rust, zero-ML core for `engram-judge`.
+//! Pure-Rust, zero-ML core for `egjudge`.
 //!
 //! Provides IEEE-754 `f16` vector codecs, deterministic behavioral vetoing,
 //! post-cosine syntax penalties, and local checkpoint registry discovery.

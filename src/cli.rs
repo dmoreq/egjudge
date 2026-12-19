@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use engram_judge_core::veto::VetoMode;
+use egjudge_core::veto::VetoMode;
 
 use crate::device::DevicePreference;
 
@@ -62,7 +62,7 @@ impl From<CliEmbedTask> for crate::bi_encoder::EmbedTask {
 #[command(
     name = "eg-judge",
     version,
-    about = "Offline semantic judge for engram anti-reinvention and memory verdicts"
+    about = "Offline semantic judge for egindex anti-reinvention and memory verdicts"
 )]
 pub struct Cli {
     /// Model registry root (default: $EG_ENGRAM_MODELS, else ~/.engram/judge/models)

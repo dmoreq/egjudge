@@ -15,7 +15,7 @@ model-index:
 
 # engram/rust-6l: Rust Code Duplicate Bi-Encoder
 
-Offline-first 6-layer ModernBERT bi-encoder for Rust duplicate detection and semantic embedding. Runs locally through [`engram-judge`](https://github.com/dmoreq/engram-judge) with zero network access, zero Python at runtime, and zero background daemons.
+Offline-first 6-layer ModernBERT bi-encoder for Rust duplicate detection and semantic embedding. Runs locally through [`egjudge`](https://github.com/dmoreq/egjudge) with zero network access, zero Python at runtime, and zero background daemons.
 
 Distilled from `engram/rust-10l` (`jhu-clsp/ettin-encoder-32m` MIT init, `6,176` train pairs: `3,500` offline Rust `alpha_rename` + callee-aware hard negatives and `474` LLM rewrites) onto a Block-Influence-selected 6-layer (`6l`) body (`[0, 1, 3, 6, 8, 9]`), then quantised to per-row INT8 (`scripts/quantize.py`).
 
@@ -69,7 +69,7 @@ Zero-leakage suite on `clap` + `ripgrep` (`89` pairs: `60` `S1`, `16` `S4`, `13`
 - **In scope**: Rust anti-reinvention duplicate checks (`similarity`) and local Rust code vector search (`embed`).
 - **Out of scope**: Python, JavaScript, TypeScript, Java, C# (use a language-specific sibling checkpoint).
 - **Serving window requirement**: Serving **must** use `--max-len 2048` (configured automatically via `"max_len": 2048` in `index.json`). Rust snippets have a `766`-token median and `1,245`-token p90; truncating to `512` drops `77.3%` of pairs to prefixes.
-- **Near-miss mutants**: Single-site AST mutants (`s2_rust_mutants` AUC `0.6573`) are near the bi-encoder pooling floor. Use `engram` deterministic token/AST checks to resolve that band.
+- **Near-miss mutants**: Single-site AST mutants (`s2_rust_mutants` AUC `0.6573`) are near the bi-encoder pooling floor. Use `egindex` deterministic token/AST checks to resolve that band.
 
 ## Files
 

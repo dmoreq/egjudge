@@ -2,9 +2,9 @@
 
 use std::path::PathBuf;
 
-use engram_judge_core::languages::{round_threshold, Language, Registry};
-use engram_judge_core::recipe::Recipe;
-use engram_judge_core::veto::VetoMode;
+use egjudge_core::languages::{round_threshold, Language, Registry};
+use egjudge_core::recipe::Recipe;
+use egjudge_core::veto::VetoMode;
 use serde::Serialize;
 use serde_json::json;
 
@@ -281,7 +281,7 @@ fn device_info(cfg: &LoadConfig) -> Result<()> {
 }
 
 fn resolve_model_dir(explicit: Option<PathBuf>) -> Result<PathBuf> {
-    engram_judge_core::languages::resolve_model_dir(explicit).map_err(Error::from)
+    egjudge_core::languages::resolve_model_dir(explicit).map_err(Error::from)
 }
 
 fn read_pair(

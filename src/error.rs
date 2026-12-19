@@ -62,12 +62,12 @@ impl From<tokenizers::Error> for Error {
     }
 }
 
-impl From<engram_judge_core::CoreError> for Error {
-    fn from(value: engram_judge_core::CoreError) -> Self {
+impl From<egjudge_core::CoreError> for Error {
+    fn from(value: egjudge_core::CoreError) -> Self {
         match value {
-            engram_judge_core::CoreError::Input(m) => Error::Input(m),
-            engram_judge_core::CoreError::Model(m) => Error::Model(m),
-            engram_judge_core::CoreError::Io(m) => Error::Io(m),
+            egjudge_core::CoreError::Input(m) => Error::Input(m),
+            egjudge_core::CoreError::Model(m) => Error::Model(m),
+            egjudge_core::CoreError::Io(m) => Error::Io(m),
         }
     }
 }

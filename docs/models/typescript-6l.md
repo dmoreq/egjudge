@@ -14,7 +14,7 @@ model-index:
 
 # engram/typescript-6l-v3: TypeScript Code Duplicate Bi-Encoder
 
-Offline-first 6-layer ModernBERT bi-encoder for TypeScript and JavaScript duplicate detection and semantic embedding. Runs locally through [`engram-judge`](https://github.com/dmoreq/engram-judge) with zero network access, zero Python at runtime, and zero background daemons.
+Offline-first 6-layer ModernBERT bi-encoder for TypeScript and JavaScript duplicate detection and semantic embedding. Runs locally through [`egjudge`](https://github.com/dmoreq/egjudge) with zero network access, zero Python at runtime, and zero background daemons.
 
 ## Model Details
 

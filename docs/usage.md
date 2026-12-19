@@ -36,7 +36,7 @@ sequenceDiagram
 - `similarity`: compares `--text-a`/`--text-b`, their `-file` forms, or `{"text_a": ..., "text_b": ...}` on stdin.
 - `embed`: prints the pooled, L2-normalised embedding for `--text`, `--text-file`, or `--stdin`, with optional `--task <code|query|similarity>` (Matryoshka `128d`/`384d` prefix-aware retrieval).
 - `serve`: persistent NDJSON pipe for `similarity` and `embed` requests, with `--max-loaded <N>` (checkpoint cache bound, default `3`), `--warmup`, and `--no-cache` (for cold-start/memory benchmarks).
-- `engram-judge::JudgeEngine` & `engram-judge-core`: in-process Rust library API used directly by `engram` (`--features judge`) with zero IPC overhead.
+- `egjudge::JudgeEngine` & `egjudge-core`: in-process Rust library API used directly by `engram` (`--features judge`) with zero IPC overhead.
 - `languages`: prints the installed languages, their checkpoints, and thresholds.
 - `device-info`: prints the selected device (`metal` or `cpu`), language, model directory, `recipe_threshold`, and `effective_threshold` without loading weights.
 

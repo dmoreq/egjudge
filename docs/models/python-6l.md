@@ -15,7 +15,7 @@ model-index:
 
 # engram/python-6l: Python Code Duplicate Bi-Encoder
 
-Offline-first 6-layer ModernBERT bi-encoder for Python duplicate detection and semantic embedding. Runs locally through [`engram-judge`](https://github.com/dmoreq/engram-judge) with zero network access, zero Python at runtime, and zero background daemons.
+Offline-first 6-layer ModernBERT bi-encoder for Python duplicate detection and semantic embedding. Runs locally through [`egjudge`](https://github.com/dmoreq/egjudge) with zero network access, zero Python at runtime, and zero background daemons.
 
 Trained on Python pairs only (`engram` language-registry architecture). For Rust or other languages, serve a sibling checkpoint such as `engram/rust-6l`.
 
