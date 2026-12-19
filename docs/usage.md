@@ -42,16 +42,16 @@ sequenceDiagram
 
 ## Languages & Registry (`index.json`)
 
-One checkpoint per source language. The model root (`$EG_ENGRAM_MODELS`, default `~/.engram/judge/models`) holds `index.json`:
+One checkpoint per source language. The model root (`$EG_ENGRAM_MODELS`, default `~/.engram/judge/models`) holds `index.json`. This example registers the published `v3` checkpoints (see the README Quick Start):
 
 ```json
 {
   "schema": 1,
   "default": "python",
   "languages": {
-    "python": {"dir": "python-6l-v4", "checkpoint": "engram/python-6l-v4", "threshold": 0.555, "max_len": 1024},
-    "rust": {"dir": "rust-6l-v4", "checkpoint": "engram/rust-6l-v4", "threshold": 0.63, "max_len": 2048},
-    "typescript": {"dir": "typescript-6l-v4", "checkpoint": "engram/typescript-6l-v4", "threshold": 0.355, "max_len": 1024}
+    "python": {"dir": "python-6l", "checkpoint": "engram/python-6l-v3", "threshold": 0.5702, "max_len": 512},
+    "rust": {"dir": "rust-6l", "checkpoint": "engram/rust-6l-v3", "threshold": 0.666, "max_len": 2048},
+    "typescript": {"dir": "typescript-6l", "checkpoint": "engram/typescript-6l-v3", "threshold": 0.65, "max_len": 1024}
   }
 }
 ```
@@ -59,7 +59,7 @@ One checkpoint per source language. The model root (`$EG_ENGRAM_MODELS`, default
 - `--language <LANG>` (env `EG_ENGRAM_LANGUAGE`) selects the checkpoint per call.
 - `serve` accepts an optional `"language"` field per request line, serving all installed languages from one coprocess.
 - Model root precedence: `--model DIR` > `$EG_ENGRAM_MODELS` > `~/.engram/judge/models` (when `index.json` exists) > `$EG_JUDGE_MODEL` (single-checkpoint fallback) > `~/.engram/judge/models`.
-- A root without `index.json` is treated as a bare single checkpoint serving `python` at the recipe threshold. `index.json` is capped at `256 KiB`.
+- A root without `index.json` is treated as a bare single checkpoint serving `python` at the default threshold (`0.5`), unless `--recipe FILE` names a recipe. `index.json` is capped at `256 KiB`.
 
 ## Persistent `serve` Pipe
 
